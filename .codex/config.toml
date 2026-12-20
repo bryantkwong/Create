@@ -1,0 +1,21 @@
+[mcp_servers.blender]
+command = "/opt/homebrew/bin/uvx"
+args = ["mcp-for-blender==2.0.3"]
+startup_timeout_sec = 60
+tool_timeout_sec = 600
+env = { BLENDER_MCP_DISABLE_TELEMETRY = "1" }
+
+[mcp_servers.photocraft]
+command = "/Applications/PhotoCraft.app/Contents/MacOS/photocraft-cli"
+args = ["mcp", "--automation-read-root", "/Users/bkwong/Downloads/Design", "--automation-write-root", "/Users/bkwong/Downloads/Design/projects"]
+tool_timeout_sec = 300
+
+[mcp_servers.lightcraft]
+command = "/Applications/LightCraft.app/Contents/MacOS/lightcraft-cli"
+args = ["mcp"]
+tool_timeout_sec = 300
+
+[mcp_servers.solidcraft]
+command = "/Applications/SolidCraft.app/Contents/MacOS/solidcraft-cli"
+args = ["mcp", "--allow-path", "/Users/bkwong/Downloads/Design/projects", "--allow-path", "/Users/bkwong/Downloads/Design/library/models"]
+tool_timeout_sec = 300
