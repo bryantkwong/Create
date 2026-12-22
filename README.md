@@ -44,6 +44,10 @@ projects/camera/launch-film/
 
 Keep editable names stable, such as `work/3d/hero.blend`. Include the revision on files that travel, such as `delivery/v003/launch-film-hero-v003-4k.mp4`. Keep large footage in originals and use relative links. Check disk space before copying large projects.
 
+## Browse projects
+
+From this folder, run `npm run setup` once, then `npm run dev`. This opens a read-only web viewer at http://127.0.0.1:5173. It shows every project, its brief and revisions, and previews Markdown, images, STL (3D), 3MF slices, SolidCraft and Blender files. See [viewer/README.md](viewer/README.md).
+
 ## Shared folders
 
 - Drop unsorted files in `inbox/` and use `scratch/` for temporary experiments. Git ignores both.

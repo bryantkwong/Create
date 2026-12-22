@@ -11,3 +11,17 @@ scratch/*
 !scratch/.gitkeep
 inbox/*
 !inbox/.gitkeep
+
+node_modules/
+
+# Project work is per-machine and huge (CAD, STL, 3MF, renders). Folders are kept via .gitkeep only.
+projects/*
+!projects/.gitkeep
+
+# Build output and tool scratch
+viewer/dist/
+result.json
+*.log
+
+# Local agent settings (machine-specific permissions)
+.claude/settings.local.json

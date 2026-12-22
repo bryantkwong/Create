@@ -1,0 +1,122 @@
+import type { ExportBundle, FileEntry, RevisionDetail } from './api'
+
+/** One row of a compare.md, reduced to what a print plan needs. */
+export interface PlanRow {
+  label: string
+  file: FileEntry | null
+  time: string | null
+  filament: string | null
+  warning: string | null
+  summary: string
+}
+
+export interface PlanPart {
+  name: string
+  bundle: ExportBundle
+  pick: PlanRow
+  others: PlanRow[]
+  recommended: boolean
+  /** Review image of the plate, when one exists next to the bundle name. */
+  plate: FileEntry | null
+}
+
+const HERO_ORDER = [/3q|iso|hero|studio|angle/i, /front/i, /side/i, /back|top/i]
+const rank = (name: string) => {
+  const i = HERO_ORDER.findIndex((r) => r.test(name))
+  return i < 0 ? HERO_ORDER.length : i
+}
+
+/** Review renders of the design itself (not plate thumbnails or section views), best first. */
+export function splitReview(review: FileEntry[]): { hero: FileEntry[]; rest: FileEntry[] } {
+  const images = review.filter((f) => f.kind === 'image')
+  const isDesign = (f: FileEntry) => !/p1p|plate|section|sheet/i.test(f.name)
+  const design = images.filter(isDesign).sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name))
+  const hero = design.slice(0, 4)
+  return { hero, rest: review.filter((f) => !hero.includes(f)) }
+}
+
+function col(headers: string[], re: RegExp) {
+  return headers.findIndex((h) => re.test(h))
+}
+
+function rows(bundle: ExportBundle): PlanRow[] {
+  const c = bundle.compare
+  if (!c) return []
+  const t = col(c.headers, /time/i)
+  const g = col(c.headers, /filament|weight/i)
+  const w = col(c.headers, /warn/i)
+  const detail = [col(c.headers, /base|layer/i), col(c.headers, /walls/i), col(c.headers, /infill/i)].filter((i) => i > 0)
+  return c.rows.map((r) => {
+    const file = r.file ? (bundle.files.find((f) => f.path === `${bundle.path}/${r.file}`) ?? null) : null
+    const warn = w >= 0 ? r.cells[w] : null
+    return {
+      label: r.label,
+      file,
+      time: t >= 0 ? r.cells[t] : null,
+      filament: g >= 0 ? r.cells[g] : null,
+      warning: warn && warn !== '—' ? warn : null,
+      summary: detail.map((i) => r.cells[i]).join(' · '),
+    }
+  })
+}
+
+/** One entry per export bundle: the recommended mode (else balanced, else first) plus the rest. */
+export function printPlan(r: Pick<RevisionDetail, 'exports' | 'recommended' | 'review'>): PlanPart[] {
+  const out: PlanPart[] = []
+  for (const bundle of r.exports) {
+    const all = rows(bundle)
+    if (!all.length) continue
+    const rec = all.find((x) => x.file && r.recommended.includes(x.file.path))
+    const pick = rec ?? all.find((x) => /balanced/i.test(x.label)) ?? all[0]
+    const stem = bundle.name
+    out.push({
+      name: stem.replace(/-v\d+-p1p$/, '').replace(/-p1p$/, ''),
+      bundle,
+      pick,
+      others: all.filter((x) => x !== pick),
+      recommended: Boolean(rec),
+      plate: r.review.find((f) => f.name.startsWith(stem) && f.kind === 'image') ?? null,
+    })
+  }
+  return out
+}
+
+/** "2h 09m" + "2h 09m" → "4h 18m". Returns null when any part is not an h/min duration. */
+export function sumDurations(times: (string | null)[]): string | null {
+  let mins = 0
+  for (const t of times) {
+    const m = t?.match(/^(?:(\d+)h\s*)?(?:(\d+)m)?$/)
+    if (!m || !(m[1] || m[2])) return null
+    mins += Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0)
+  }
+  const h = Math.floor(mins / 60)
+  return h ? `${h}h ${String(mins % 60).padStart(2, '0')}m` : `${mins}m`
+}
+
+export function sumGrams(values: (string | null)[]): number | null {
+  let g = 0
+  for (const v of values) {
+    const m = v?.match(/([\d.]+)\s*g/)
+    if (!m) return null
+    g += Number(m[1])
+  }
+  return g
+}
+
+/** Design source files (primary parts): SolidCraft parts in the work folder. Large .blend files stay in the collapsed tier. */
+export function primaryParts(work: RevisionDetail['work']): FileEntry[] {
+  return work.flatMap((w) => w.files).filter((f) => f.kind === 'sc')
+}
+
+/** Files that belong in the collapsed "more" tier: everything not hero, plan pick or primary part. */
+export function secondaryFiles(r: RevisionDetail, hero: FileEntry[], plan: PlanPart[]): FileEntry[] {
+  const shown = new Set<string>([...hero.map((f) => f.path), primaryStl(r)?.path ?? '', ...plan.map((p) => p.pick.file?.path ?? ''), ...primaryParts(r.work).map((f) => f.path)])
+  const all = [...r.review, ...r.exports.flatMap((b) => b.files), ...r.work.flatMap((w) => w.files), ...r.other]
+  return all.filter((f) => !shown.has(f.path))
+}
+
+/** The main 3D model: the largest STL of the revision, outside build scratch folders. */
+export function primaryStl(r: Pick<RevisionDetail, 'exports' | 'work' | 'other'>): FileEntry | null {
+  const all = [...r.exports.flatMap((b) => b.files), ...r.work.flatMap((w) => w.files), ...r.other]
+  return all.filter((f) => f.kind === 'stl' && !f.hidden && !/\/build\//.test(f.path)).sort((a, b) => b.size - a.size)[0] ?? null
+}

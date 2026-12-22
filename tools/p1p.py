@@ -25,6 +25,11 @@ MODES = {
 }
 
 
+def hm(seconds):
+    mins = max(1, round(seconds / 60))
+    return f'{mins // 60}h {mins % 60:02}m' if mins >= 60 else f'{mins}m'
+
+
 def profile(kind, name):
     files = list((PROFILES / kind).rglob(name + '.json'))
     if len(files) != 1:
@@ -169,7 +174,7 @@ def build(source, modes, filament, supports=False, brim=False, round_footprint=F
                 preview = image
                 size = ' × '.join(f'{box[k]:.3f}' for k in ('width','depth','height'))
             base, walls, fill, pattern, top, bottom = MODES[mode]
-            row = f'| [{mode}]({file.name}) | {base} | {walls} | {fill} {pattern} | {top}/{bottom} | {seconds//60}m {seconds%60:02}s | {grams:.2f} g | {warning or "—"} |'
+            row = f'| [{mode}]({file.name}) | {base} | {walls} | {fill} {pattern} | {top}/{bottom} | {hm(seconds)} | {grams:.2f} g | {warning or "—"} |'
             print(row, flush=True)
             rows.append(row)
             shutil.move(file, out / file.name)

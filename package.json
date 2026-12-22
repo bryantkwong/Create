@@ -1,0 +1,12 @@
+{
+  "name": "design-workspace",
+  "private": true,
+  "description": "Convenience scripts for the Design Viewer in viewer/",
+  "scripts": {
+    "dev": "npm --prefix viewer run dev",
+    "build": "npm --prefix viewer run build",
+    "start": "npm --prefix viewer run start",
+    "test": "npm --prefix viewer test",
+    "setup": "npm --prefix viewer install"
+  }
+}
