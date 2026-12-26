@@ -4,6 +4,7 @@ export type FileKind =
   | 'markdown'
   | 'image'
   | 'stl'
+  | 'gltf'
   | '3mf'
   | 'sc'
   | 'blend'

@@ -7,6 +7,8 @@
     "build": "npm --prefix viewer run build",
     "start": "npm --prefix viewer run start",
     "test": "npm --prefix viewer test",
-    "setup": "npm --prefix viewer install"
+    "setup": "npm --prefix viewer install",
+    "collect": "npm --prefix viewer run collect",
+    "preview": "npm --prefix viewer run preview"
   }
 }

@@ -1,0 +1,31 @@
+{
+  "pikmin/cutting-vase": {
+    "about": "A little Pikmin that sits on a windowsill and holds one plant cutting. The real stem and leaf grow out of the top of its head, and the roots sit in water inside.",
+    "revisions": {
+      "v016": ["Smoother neck", "The head now flows into the collar instead of meeting it at a crease."],
+      "v017": ["Longer arms", "Slim legs, and arms long enough for its hands to rest on its thighs."],
+      "v018": ["Glass tube", "A glass test tube holds the water, with just enough showing to pull it out. Uses less plastic and prints faster."]
+    }
+  },
+  "pikmin/cutting-vase-blue": {
+    "about": "The blue version of the same vase, leaning back on its hands with its legs out in front.",
+    "revisions": {
+      "v007": ["Shared eyes", "Its eyes are now the same parts as the yellow one's, so they can be swapped."],
+      "v008": ["Skinny legs", "Thin, even legs, with fingers and toes that match."],
+      "v009": ["Smoother neck", "A softer collar and a flatter seat. Uses less plastic and prints faster."]
+    }
+  },
+  "pikmin/pose-concepts": {
+    "about": "Six ideas for what to make next, built from the real yellow and blue vases. The shelf sitter was chosen and became its own project.",
+    "revisions": {
+      "v001": ["Six poses", "Sitting on a shelf, climbing out of the ground, cheering, hugging its knees, standing, and lying on its side."]
+    }
+  },
+  "pikmin/shelf-sitter-blue": {
+    "about": "A blue vase that sits on the edge of a shelf or desk with its legs hanging over the front.",
+    "revisions": {
+      "v001": ["Glued eyes", "Body, legs and eyes print separately and glue together."],
+      "v002": ["Printed eyes", "The eyes print in white and black as part of the body. Only the legs need glue."]
+    }
+  }
+}

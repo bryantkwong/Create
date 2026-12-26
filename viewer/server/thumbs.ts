@@ -3,7 +3,7 @@ import { readBlendPreview } from './blend.ts'
 import { classify } from './classify.ts'
 import { readZipEntry } from './zip.ts'
 
-/** Entries a client may request from inside a 3MF. */
+/** Entries a client may request from inside a 3MF (any plate index 1..N). */
 export const THREEMF_IMAGES = [
   'Metadata/plate_1.png',
   'Metadata/top_1.png',
@@ -11,6 +11,10 @@ export const THREEMF_IMAGES = [
   'Metadata/plate_no_light_1.png',
   'Metadata/plate_1_small.png',
 ] as const
+
+export function isThreeMfImage(entry: string): boolean {
+  return /^Metadata\/(?:plate|top|pick|plate_no_light)_\d+(?:_small)?\.png$/.test(entry)
+}
 
 const LIMIT = 300
 const cache = new Map<string, Buffer | null>()
@@ -36,7 +40,7 @@ export async function getThumb(abs: string, entry?: string): Promise<Buffer | nu
     if (kind === 'sc') {
       out = await readZipEntry(abs, 'cache/thumbnail.png', 8 * 1024 * 1024)
     } else if (kind === '3mf') {
-      const wanted = entry && (THREEMF_IMAGES as readonly string[]).includes(entry) ? entry : 'Metadata/plate_1.png'
+      const wanted = entry && isThreeMfImage(entry) ? entry : 'Metadata/plate_1.png'
       out = await readZipEntry(abs, wanted, 8 * 1024 * 1024)
       if (!out && !entry) out = await readZipEntry(abs, 'Metadata/thumbnail.png', 8 * 1024 * 1024)
     } else if (kind === 'blend') {

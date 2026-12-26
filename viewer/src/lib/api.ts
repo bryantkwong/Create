@@ -98,22 +98,7 @@ export function useText(url: string | null, maxBytes = 2 * 1024 * 1024) {
   return state
 }
 
-export const api = {
-  projects: () => '/api/projects',
-  project: (product: string, project: string) => `/api/projects/${enc(product)}/${enc(project)}`,
-  revision: (product: string, project: string, rev: string) =>
-    `/api/projects/${enc(product)}/${enc(project)}/revisions/${enc(rev)}`,
-  index: () => '/api/index',
-  meta: (path: string) => `/api/file/meta?path=${enc(path)}`,
-  inspect: (path: string) => `/api/file/inspect?path=${enc(path)}`,
-  raw: (path: string, download = false) => `/api/file/raw?path=${enc(path)}${download ? '&download=1' : ''}`,
-  thumb: (path: string, entry?: string) => `/api/file/thumb?path=${enc(path)}${entry ? `&entry=${enc(entry)}` : ''}`,
-  health: () => '/api/health',
-}
-
-function enc(s: string) {
-  return encodeURIComponent(s)
-}
+export { api } from './endpoints'
 
 export async function osOpen(path: string, reveal: boolean) {
   const r = await fetch('/api/os/open', {

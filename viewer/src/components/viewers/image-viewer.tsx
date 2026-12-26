@@ -14,7 +14,7 @@ export function ImageViewer({ file, compact }: { file: FileEntry; compact?: bool
   const step = (d: number) => setZoom((cur) => Math.min(8, Math.max(0.1, (cur === 'fit' ? 1 : cur) * d)))
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className={cn('flex flex-col gap-2', compact && 'min-h-0 flex-1')}>
       <div className="flex items-center gap-1">
         <Button size="xs" variant={zoom === 'fit' ? 'secondary' : 'ghost'} onClick={() => setZoom('fit')}>
           <ScanIcon /> Fit
@@ -36,7 +36,7 @@ export function ImageViewer({ file, compact }: { file: FileEntry; compact?: bool
         ref={box}
         className={cn(
           'checker relative overflow-auto rounded-lg border',
-          compact ? 'h-[65vh]' : 'h-[calc(100vh-15rem)] min-h-96',
+          compact ? 'min-h-72 flex-1' : 'h-[calc(100vh-15rem)] min-h-96',
           z ? 'cursor-grab active:cursor-grabbing' : 'flex items-center justify-center',
         )}
         onWheel={(e) => {

@@ -15,6 +15,7 @@ import { SidebarTrigger } from '@/components/ui/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { refreshAll } from '@/lib/api'
 import { titleCase } from '@/lib/format'
+import { SHOWCASE } from '@/lib/endpoints'
 import { routes } from '@/lib/routes'
 import { useSettings } from '@/lib/settings'
 import { useCommandHotkey } from './command-hotkey'
@@ -78,6 +79,8 @@ export function AppHeader() {
         <span className="flex-1 text-left">Search…</span>
         <kbd className="rounded border bg-muted px-1.5 font-mono text-[10px]">⌘K</kbd>
       </Button>
+      {!SHOWCASE && (
+        <>
       <Tooltip>
         <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Toggle hidden files" onClick={() => setShowHidden(!showHidden)} />}>
           {showHidden ? <EyeIcon /> : <EyeOffIcon />}
@@ -103,6 +106,8 @@ export function AppHeader() {
         </TooltipTrigger>
         <TooltipContent>Rescan files</TooltipContent>
       </Tooltip>
+        </>
+      )}
       <Button variant="ghost" size="icon-sm" aria-label="Toggle theme" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
         {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
       </Button>

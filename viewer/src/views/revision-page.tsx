@@ -5,11 +5,12 @@ import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/file-bits'
 import { EmptyState, Section, ViewToggle, useVisible } from '@/components/file-browser'
 import { Markdown } from '@/components/markdown'
-import { HeroStrip, MoreFiles, PartsGrid, PrintPlan } from '@/components/current-state'
+import { HeroStrip, MoreFiles, PartsGrid, PrintPlan, ScenesGrid } from '@/components/current-state'
 import { primaryParts, primaryStl, printPlan, secondaryFiles, splitReview } from '@/lib/tiers'
 import { FileActions } from '@/components/file-actions'
 import { api, useApi, type FileEntry, type RevisionDetail } from '@/lib/api'
 import { formatRelative, titleCase } from '@/lib/format'
+import { SHOWCASE } from '@/lib/endpoints'
 import { routes } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 import { PageSkeleton } from './project-page'
@@ -23,7 +24,7 @@ export function RevisionPage() {
   if (error) return <p className="p-6 text-sm text-destructive">{error.message}</p>
   if (!r) return <PageSkeleton />
 
-  const { hero } = splitReview(r.review)
+  const { hero, scene } = splitReview(r)
   const model = primaryStl(r)
   const plan = printPlan(r)
   const more = secondaryFiles(r, hero, plan)
@@ -32,7 +33,7 @@ export function RevisionPage() {
   const intent = sec(/intent|changes/i)
   const against = sec(/review against/i)
   const nav = [
-    (hero.length || model) && { id: 'design', label: 'Design' },
+    (hero.length || model || scene) && { id: 'design', label: 'Design' },
     plan.length && { id: 'print', label: 'Print plan' },
     parts.length && { id: 'parts', label: 'Parts' },
     r.notes && { id: 'notes', label: 'Notes' },
@@ -100,9 +101,10 @@ export function RevisionPage() {
         </div>
       </header>
 
-      {(hero.length > 0 || model) && (
+      {(hero.length > 0 || model || scene) && (
         <Section id="design" title="Design">
-          <HeroStrip hero={hero} model={model} />
+          <HeroStrip hero={hero} model={model} scene={scene} />
+          {SHOWCASE && <ScenesGrid r={r} lead={scene} />}
           <CompareHint product={product} project={project} files={review} revPath={r.path} />
         </Section>
       )}
@@ -131,7 +133,7 @@ export function RevisionPage() {
               </div>
             ))}
           </div>
-          <div className="rounded-xl border bg-card">
+          {!SHOWCASE && <div className="rounded-xl border bg-card">
             <button className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium" onClick={() => setNotesOpen((o) => !o)} aria-expanded={notesOpen}>
               Full notes
               <span className="font-mono text-xs font-normal text-muted-foreground">notes.md</span>
@@ -148,7 +150,7 @@ export function RevisionPage() {
                 </div>
               </div>
             )}
-          </div>
+          </div>}
         </Section>
       ) : (
         <EmptyState text="This revision has no notes.md." />
@@ -156,7 +158,7 @@ export function RevisionPage() {
 
       {more.length > 0 && (
         <Section id="more" title="More files">
-          <MoreFiles files={more} base={r.path} title="Other slices, plate previews, scripts and supporting files" />
+          <MoreFiles files={more} base={r.path} title={SHOWCASE ? 'Renders and supporting files' : 'Other slices, plate previews, scripts and supporting files'} />
         </Section>
       )}
     </div>

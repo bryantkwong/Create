@@ -237,16 +237,35 @@ export function getRevision(product: string, project: string, id: string, root =
     if (!bundles.has(name)) bundles.set(name, [])
     bundles.get(name)!.push(f)
   }
-  const exportsList: ExportBundle[] = [...bundles.entries()].map(([name, bf]) => {
+  // exports/print-files holds every part's 3MFs; tools/p1p.py puts each part's table in review/<part>-vNNN-p1p.md.
+  const printRel = `${revRel}/exports/print-files`
+  const parts: ExportBundle[] = []
+  for (const report of review.filter((f) => /-p1p\.md$/i.test(f.name))) {
+    const stem = report.name.replace(/-p1p\.md$/i, '')
+    const mine = (bundles.get('print-files') ?? []).filter(
+      (f) => f.name === `${stem}.3mf` || f.name.startsWith(`${stem}-`),
+    )
+    const compare = mine.length ? parseCompare(readText(path.join(root, report.path)) ?? '') : null
+    if (!compare) continue
+    for (const row of compare.rows) if (row.file) row.file = path.posix.basename(row.file)
+    parts.push({ name: report.name.replace(/\.md$/i, ''), path: printRel, files: mine, compare })
+    bundles.set('print-files', bundles.get('print-files')!.filter((f) => !mine.includes(f)))
+  }
+  if (!bundles.get('print-files')?.length) bundles.delete('print-files')
+  const gathered = new Set(parts.map((p) => p.name))
+
+  const folders: ExportBundle[] = [...bundles.entries()].map(([name, bf]) => {
     const cmp = bf.find((f) => f.name === 'compare.md')
     const cmpMd = cmp ? readText(path.join(root, cmp.path)) : null
     return {
       name,
       path: name === '(loose files)' ? `${revRel}/exports` : `${revRel}/exports/${name}`,
       files: bf,
-      compare: cmpMd ? parseCompare(cmpMd) : null,
+      // A part gathered into print-files replaces its older folder in the print plan.
+      compare: cmpMd && !gathered.has(name) ? parseCompare(cmpMd) : null,
     }
   })
+  const exportsList = [...parts, ...folders]
 
   const media = new Map<string, FileEntry[]>()
   for (const f of files.filter((f) => inRev(f).startsWith('work/'))) {

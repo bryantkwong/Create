@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
-import { AlertTriangleIcon, BoxIcon, ChevronRightIcon, ClockIcon, Maximize2Icon, ScaleIcon, StarIcon } from 'lucide-react'
+import { AlertTriangleIcon, BoxIcon, ChevronRightIcon, ClockIcon, Maximize2Icon, Rotate3dIcon, ScaleIcon, StarIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { formatBytes } from '@/lib/format'
 import type { FileEntry } from '@/lib/api'
@@ -7,21 +7,34 @@ import { primaryParts, sumDurations, sumGrams, type PlanPart } from '@/lib/tiers
 import { cn } from '@/lib/utils'
 import { FileCard, FileRow, useVisible } from './file-browser'
 import { Thumb } from './file-bits'
+import { OpenInStudio } from './file-actions'
 import { PrintBundle } from './print-bundle'
 import { usePreview } from './preview'
 import type { RevisionDetail } from '@/lib/api'
 
 /** Large thumbnails for the renders that matter. Click opens the preview sheet. */
 const StlViewer = lazy(() => import('./viewers/stl-viewer'))
+const GltfViewer = lazy(() => import('./viewers/gltf-viewer'))
+
+/** The Blender studio as a live 3D scene: replaces the studio render as the lead tile. */
+function SceneTile({ scene, className }: { scene: FileEntry; className?: string }) {
+  return (
+    <div className={cn('relative aspect-[4/3] w-full overflow-hidden rounded-xl border bg-neutral-900', className)}>
+      <Suspense fallback={null}>
+        <GltfViewer file={scene} embed />
+      </Suspense>
+    </div>
+  )
+}
 /** Meshes up to this size are embedded live in the hero; bigger ones wait for a click. */
 const EMBED_LIMIT = 8 * 1024 * 1024
 
 /** The main STL as a hero tile: live orbit viewer when small, click-to-load when large. */
-function ModelTile({ model }: { model: FileEntry }) {
+function ModelTile({ model, className }: { model: FileEntry; className?: string }) {
   const { open } = usePreview()
   const [load, setLoad] = useState(model.size <= EMBED_LIMIT)
   return (
-    <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border bg-gradient-to-b from-neutral-100 to-neutral-300 dark:from-neutral-800 dark:to-neutral-950">
+    <div className={cn('relative aspect-[4/3] w-full overflow-hidden rounded-xl border bg-gradient-to-b from-neutral-100 to-neutral-300 dark:from-neutral-800 dark:to-neutral-950', className)}>
       {load ? (
         <Suspense fallback={null}>
           <StlViewer file={model} embed />
@@ -50,17 +63,34 @@ function ModelTile({ model }: { model: FileEntry }) {
   )
 }
 
-export function HeroStrip({ hero, model }: { hero: FileEntry[]; model?: FileEntry | null }) {
+const MARQUEE = 'aspect-square max-h-[78vh] sm:aspect-[4/3]'
+
+/** The project page's lead: one large live 3D view. The studio scene, else the STL, else a picture. */
+export function Marquee({ scene, model, picture }: { scene: FileEntry | null; model: FileEntry | null; picture?: FileEntry }) {
   const { open } = usePreview()
-  if (!hero.length && !model) return null
-  const [first, ...rest] = hero
+  if (scene) return <SceneTile scene={scene} className={MARQUEE} />
+  if (model) return <ModelTile model={model} className={MARQUEE} />
+  if (!picture) return null
+  return (
+    <button type="button" onClick={() => open(picture.path)} className="overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-md">
+      <Thumb path={picture.path} kind={picture.kind} hasThumb={picture.hasThumb} className={cn('w-full !bg-[#f8f8f8]', MARQUEE)} />
+    </button>
+  )
+}
+
+export function HeroStrip({ hero, model, scene }: { hero: FileEntry[]; model?: FileEntry | null; scene?: FileEntry | null }) {
+  const { open } = usePreview()
+  if (!hero.length && !model && !scene) return null
+  const [first, ...rest] = scene ? [scene, ...hero] : hero
   const btn = 'overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-md'
   const side = rest.slice(0, model ? 1 : 2)
   return (
     <div className="grid items-start gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-      {first ? (
+      {first === scene && scene ? (
+        <SceneTile scene={scene} />
+      ) : first ? (
         <button type="button" onClick={() => open(first.path)} className={btn}>
-          <Thumb path={first.path} kind={first.kind} hasThumb={first.hasThumb} className="aspect-[4/3] w-full !bg-[#f8f8f8]" />
+          <Thumb path={first.path} kind={first.kind} hasThumb={first.hasThumb} fit={/studio/i.test(first.name) ? 'cover' : 'contain'} className="aspect-[4/3] w-full !bg-[#f8f8f8]" />
         </button>
       ) : (
         model && <ModelTile model={model} />
@@ -79,22 +109,47 @@ export function HeroStrip({ hero, model }: { hero: FileEntry[]; model?: FileEntr
   )
 }
 
+/** Every other 3D scene of a revision, such as a set of poses, with the render it belongs to as the picture. */
+export function ScenesGrid({ r, lead }: { r: Pick<RevisionDetail, 'exports'>; lead: FileEntry | null }) {
+  const { open } = usePreview()
+  const files = r.exports.flatMap((b) => b.files)
+  const scenes = files.filter((f) => f.kind === 'gltf' && !f.hidden)
+  if (scenes.length < 2) return null
+  const stem = (f: FileEntry) => f.name.replace(/\.[^.]+$/, '').replace(/^studio-scene-/, '')
+  return (
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+      {scenes.map((f) => {
+        const picture = files.find((x) => x.kind === 'image' && stem(x) === stem(f))
+        return (
+          <button key={f.path} type="button" onClick={() => open(f.path)} className={cn('overflow-hidden rounded-xl border bg-card text-left transition-shadow hover:shadow-md', f === lead && 'border-foreground/40')}>
+            <Thumb path={(picture ?? f).path} kind={(picture ?? f).kind} hasThumb={Boolean(picture)} fit="cover" className="aspect-square w-full" />
+            <div className="flex items-center gap-1.5 border-t px-3 py-2 text-sm font-medium capitalize">
+              <Rotate3dIcon className="size-4 text-amber-600 dark:text-amber-400" /> {stem(f).replace(/-/g, ' ')}
+            </div>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 /** One row per printable part: the recommended slice up front, other modes folded away. */
 export function PrintPlan({ parts }: { parts: PlanPart[] }) {
   const { open } = usePreview()
   const [expanded, setExpanded] = useState<string | null>(null)
   if (!parts.length) return null
-  const time = sumDurations(parts.map((p) => p.pick.time))
-  const grams = sumGrams(parts.map((p) => p.pick.filament))
+  const single = parts.filter((p) => !p.combined)
+  const time = single.length ? sumDurations(single.map((p) => p.pick.time)) : null
+  const grams = single.length ? sumGrams(single.map((p) => p.pick.filament)) : null
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-col divide-y overflow-hidden rounded-xl border bg-card">
         {parts.map((p) => {
           const f = p.pick.file
-          const isOpen = expanded === p.bundle.path
+          const isOpen = expanded === p.bundle.name
           return (
-            <div key={p.bundle.path}>
-              <div className="flex items-center gap-3 p-2.5">
+            <div key={p.bundle.name}>
+              <div className="flex flex-wrap items-center gap-3 p-2.5">
                 <button type="button" disabled={!f} onClick={() => f && open(f.path)} className="shrink-0 overflow-hidden rounded-lg border">
                   {p.plate ? (
                     <Thumb path={p.plate.path} kind="image" hasThumb className="size-16" />
@@ -122,14 +177,15 @@ export function PrintPlan({ parts }: { parts: PlanPart[] }) {
                   <span className="inline-flex items-center gap-1"><ClockIcon className="size-3.5 text-muted-foreground" />{p.pick.time ?? '—'}</span>
                   <span className="inline-flex items-center gap-1"><ScaleIcon className="size-3.5 text-muted-foreground" />{p.pick.filament ?? '—'}</span>
                 </div>
+                {f?.kind === '3mf' && <OpenInStudio path={f.path} />}
                 {p.others.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => setExpanded(isOpen ? null : p.bundle.path)}
+                    onClick={() => setExpanded(isOpen ? null : p.bundle.name)}
                     className="inline-flex shrink-0 items-center gap-0.5 rounded-md px-1.5 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
                     aria-expanded={isOpen}
                   >
-                    {p.others.length} other
+                    {p.combined ? 'Details' : `${p.others.length} other`}
                     <ChevronRightIcon className={cn('size-3.5 transition-transform', isOpen && 'rotate-90')} />
                   </button>
                 )}
@@ -143,7 +199,7 @@ export function PrintPlan({ parts }: { parts: PlanPart[] }) {
           )
         })}
       </div>
-      {(time || grams != null) && parts.length > 1 && (
+      {(time || grams != null) && single.length > 1 && (
         <div className="text-right text-xs text-muted-foreground">
           Total {time && <span className="font-medium text-foreground tabular-nums">{time}</span>}
           {time && grams != null && ' · '}

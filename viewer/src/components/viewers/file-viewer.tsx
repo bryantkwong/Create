@@ -12,6 +12,7 @@ import { FallbackViewer } from './fallback-viewer'
 // Heavy viewers live in their own chunks.
 const StlViewer = lazy(() => import('./stl-viewer'))
 const CodeViewer = lazy(() => import('./code-viewer'))
+const GltfViewer = lazy(() => import('./gltf-viewer'))
 
 export interface ViewerProps {
   file: FileEntry
@@ -31,6 +32,12 @@ export default function FileViewer({ file, compact }: ViewerProps) {
           <StlViewer file={file} compact={compact} />
         </Suspense>
       )
+    case 'gltf':
+      return (
+        <Suspense fallback={fallback}>
+          <GltfViewer file={file} compact={compact} />
+        </Suspense>
+      )
     case '3mf':
       return <ThreeMfViewer file={file} compact={compact} />
     case 'sc':
@@ -48,7 +55,7 @@ export default function FileViewer({ file, compact }: ViewerProps) {
     case 'video':
     case 'audio':
     case 'pdf':
-      return <MediaViewer file={file} />
+      return <MediaViewer file={file} compact={compact} />
     default:
       return <FallbackViewer file={file} />
   }

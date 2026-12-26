@@ -4,24 +4,25 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "start": "node server/prod.ts",
+    "dev": "next dev -H localhost -p 3000",
+    "build": "next build",
+    "start": "next start -H localhost -p 3000",
+    "collect": "node scripts/collect.mjs",
+    "preview": "SHOWCASE=1 next build && SHOWCASE=1 next start -H localhost -p 3001",
     "test": "vitest run",
-    "typecheck": "tsc -b",
+    "typecheck": "tsc --noEmit",
     "lint": "oxlint"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
     "@fontsource-variable/geist": "^5.3.1",
-    "@hono/node-server": "^2.1.13",
-    "@tailwindcss/vite": "^4.3.5",
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",
     "cn": "^0.5.2",
     "highlight.js": "^11.13.0",
     "hono": "^5.0.4",
     "lucide-react": "^1.94.0",
+    "next": "^16.5.3",
     "pngjs": "^7.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -35,17 +36,16 @@
     "yauzl": "^3.4.0"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/pngjs": "^6.0.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
     "@types/yauzl": "^3.4.0",
-    "@vitejs/plugin-react": "^6.3.1",
     "oxlint": "^1.97.0",
-    "tsx": "^4.23.16",
-    "typescript": "~7.0.2",
-    "vite": "^8.4.3",
+    "sharp": "^0.35.6",
+    "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   }
 }

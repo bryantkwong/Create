@@ -6,11 +6,11 @@ import { AppSidebar } from '@/components/app-sidebar'
 import { PreviewProvider } from '@/components/preview'
 import { EmptyState } from '@/components/file-browser'
 import { SettingsProvider } from '@/lib/settings'
-import { HomePage } from '@/pages/home-page'
-import { ProjectPage } from '@/pages/project-page'
-import { RevisionPage } from '@/pages/revision-page'
-import { FilePage } from '@/pages/file-page'
-import { ComparePage } from '@/pages/compare-page'
+import { HomePage } from '@/views/home-page'
+import { ProjectPage } from '@/views/project-page'
+import { RevisionPage } from '@/views/revision-page'
+import { FilePage } from '@/views/file-page'
+import { ComparePage } from '@/views/compare-page'
 
 export default function App() {
   return (

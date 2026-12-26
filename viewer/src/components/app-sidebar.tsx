@@ -20,6 +20,16 @@ import { api, useApi, type ProjectDetail, type ProjectSummary } from '@/lib/api'
 import { titleCase } from '@/lib/format'
 import { routes } from '@/lib/routes'
 
+const RECENT = 5
+
+/** Newest first, capped at RECENT; keeps the open revision visible when it is older. */
+function recentRevisions<T extends { id: string }>(revisions: T[], open?: string): T[] {
+  const list = [...revisions].reverse()
+  const top = list.slice(0, RECENT)
+  const extra = open && !top.some((r) => r.id === open) ? list.find((r) => r.id === open) : undefined
+  return extra ? [...top, extra] : top
+}
+
 export function AppSidebar() {
   const { data: projects } = useApi<ProjectSummary[]>(api.projects())
   const [loc] = useLocation()
@@ -73,7 +83,7 @@ export function AppSidebar() {
                     <SidebarMenuBadge>{p.revisionCount}</SidebarMenuBadge>
                     {isActive && detail && detail.revisions.length > 0 && (
                       <SidebarMenuSub>
-                        {[...detail.revisions].reverse().map((r) => (
+                        {recentRevisions(detail.revisions, active?.rev).map((r) => (
                           <SidebarMenuSubItem key={r.id}>
                             <SidebarMenuSubButton
                               isActive={active?.rev === r.id}
@@ -84,6 +94,13 @@ export function AppSidebar() {
                             </SidebarMenuSubButton>
                           </SidebarMenuSubItem>
                         ))}
+                        {detail.revisions.length > RECENT && (
+                          <SidebarMenuSubItem>
+                            <SidebarMenuSubButton render={<Link href={routes.project(p.product, p.project, 'revisions')} />}>
+                              <span className="text-xs text-muted-foreground">All {detail.revisions.length} revisions →</span>
+                            </SidebarMenuSubButton>
+                          </SidebarMenuSubItem>
+                        )}
                       </SidebarMenuSub>
                     )}
                   </SidebarMenuItem>

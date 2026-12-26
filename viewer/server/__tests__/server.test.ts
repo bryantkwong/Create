@@ -35,7 +35,13 @@ beforeAll(() => {
     '# g-p1p\n\nP1P · PLA · 10 × 10 × 10 mm\n\nSupports off.\n\n| Mode | Time | Filament |\n|---|---|---|\n| [quick](g-quick.3mf) | 10m | 1 g |\n| [balanced](g-balanced.3mf) | 12m | 1.1 g |\n',
   )
   write('projects/cars/guard/revisions/v002/exports/g-p1p/g-balanced.3mf', 'zip')
-  write('projects/cars/guard/revisions/v010/notes.md', '# v010\n')
+  write('projects/cars/guard/revisions/v010/notes.md', '# v010\n\nRecommended: [balanced](exports/print-files/lid-v010-balanced.3mf)\n')
+  for (const f of ['lid-v010-balanced', 'lid-v010-eco-2up', 'lid-clip-v010-balanced', 'guard-all-parts-v010', 'spare'])
+    write(`projects/cars/guard/revisions/v010/exports/print-files/${f}.3mf`, 'zip')
+  for (const p of ['lid', 'lid-clip'])
+    write(`projects/cars/guard/revisions/v010/review/${p}-v010-p1p.md`, `# ${p}\n\n| Mode | Time |\n|---|---|\n| [balanced](../exports/print-files/${p}-v010-balanced.3mf) | 5m |\n`)
+  write('projects/cars/guard/revisions/v010/review/guard-all-parts-v010-p1p.md', '# guard-all-parts-v010-p1p\n\n| Plate | Time |\n|---|---|\n| 1 · Lid | 5m |\n')
+  write('projects/cars/guard/revisions/v010/exports/lid-v010-p1p/compare.md', '# old\n\n| Mode | Time |\n|---|---|\n| [balanced](a.3mf) | 5m |\n')
   fs.symlinkSync(path.join(root, 'secret.txt'), path.join(root, 'projects/cars/guard/escape.txt'))
 })
 
@@ -141,6 +147,18 @@ describe('scan', () => {
     expect(r.work.find((w) => w.medium === '3d')!.files[0].hidden).toBe(true)
     expect(r.exports[0].compare!.rows.map((x) => x.label)).toEqual(['quick', 'balanced'])
     expect(r.recommended).toEqual(['projects/cars/guard/revisions/v002/exports/g-p1p/g-balanced.3mf'])
+  })
+  it('splits exports/print-files into parts and prefers it over older folders', () => {
+    const r = getRevision('cars', 'guard', 'v010', root)
+    const withPlan = r.exports.filter((b) => b.compare)
+    expect(withPlan.map((b) => [b.name, b.files.map((f) => f.name)])).toEqual([
+      ['guard-all-parts-v010-p1p', ['guard-all-parts-v010.3mf']],
+      ['lid-clip-v010-p1p', ['lid-clip-v010-balanced.3mf']],
+      ['lid-v010-p1p', ['lid-v010-balanced.3mf', 'lid-v010-eco-2up.3mf']],
+    ])
+    expect(withPlan[2].compare!.rows[0].file).toBe('lid-v010-balanced.3mf')
+    expect(r.recommended).toEqual([`${withPlan[2].path}/lid-v010-balanced.3mf`])
+    expect(r.exports.find((b) => b.name === 'print-files')!.files.map((f) => f.name)).toEqual(['spare.3mf'])
   })
 })
 

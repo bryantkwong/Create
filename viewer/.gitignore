@@ -1,24 +1,20 @@
-# Logs
-logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
-
 node_modules
+.next
+.next-public
+.vercel
+.env*
+!.env.example
+next-env.d.ts
+*.tsbuildinfo
 dist
-dist-ssr
 *.local
-
-# Editor directories and files
+*.log
+.DS_Store
 .vscode/*
 !.vscode/extensions.json
 .idea
-.DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
 *.sw?
+
+# Made by `npm run collect` for the public site
+/public/files/
+/public/data/

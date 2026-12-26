@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Cover } from '@/components/file-bits'
 import { api, useApi, type ProjectSummary } from '@/lib/api'
 import { formatRelative, titleCase } from '@/lib/format'
+import { SHOWCASE } from '@/lib/endpoints'
 import { routes } from '@/lib/routes'
 
 export function HomePage() {
@@ -51,6 +52,9 @@ export function HomePage() {
           </div>
         </section>
       ))}
+      {SHOWCASE && data && (
+        <p className="text-xs text-muted-foreground">Unofficial fan art, not for sale. Pikmin belongs to Nintendo. The bodies are based on the DGAF06 sitting sculpt.</p>
+      )}
     </div>
   )
 }

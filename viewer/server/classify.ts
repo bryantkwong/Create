@@ -12,6 +12,8 @@ const KINDS: Record<string, FileKind> = {
   svg: 'image',
   bmp: 'image',
   stl: 'stl',
+  glb: 'gltf',
+  gltf: 'gltf',
   '3mf': '3mf',
   sc: 'sc',
   blend: 'blend',
@@ -89,6 +91,8 @@ export const MIME: Record<string, string> = {
   pdf: 'application/pdf',
   json: 'application/json; charset=utf-8',
   stl: 'model/stl',
+  glb: 'model/gltf-binary',
+  gltf: 'model/gltf+json',
   '3mf': 'model/3mf',
 }
 

@@ -1,0 +1,9 @@
+# Unlike .gitignore, this keeps public/files and public/data in the upload.
+node_modules
+.next
+.next-public
+.vercel
+.env*
+*.md
+!public/**/*.md
+__tests__

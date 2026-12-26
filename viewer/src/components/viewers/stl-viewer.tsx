@@ -44,7 +44,7 @@ function Scene({ file, compact, embed }: { file: FileEntry; compact?: boolean; e
   useEffect(() => {
     const el = mount.current!
     let disposed = false
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     renderer.setSize(el.clientWidth, el.clientHeight)
     el.appendChild(renderer.domElement)
@@ -71,21 +71,34 @@ function Scene({ file, compact, embed }: { file: FileEntry; compact?: boolean; e
       camera.position.copy(home.pos)
       controls.target.copy(home.target)
       controls.update()
+      invalidate()
     }
     ctl.current = {
       reset,
-      setWire: (w) => (material.wireframe = w),
-      setGrid: (g) => gridHelper && (gridHelper.visible = g),
+      setWire: (w) => {
+        material.wireframe = w
+        invalidate()
+      },
+      setGrid: (g) => {
+        if (gridHelper) gridHelper.visible = g
+        invalidate()
+      },
     }
 
+    // Draw only when something changed, so an idle page costs nothing.
     let raf = 0
     const loop = () => {
-      raf = requestAnimationFrame(loop)
-      controls.update()
+      raf = 0
+      const moving = controls.update()
       key.position.copy(camera.position)
       renderer.render(scene, camera)
+      if (moving) invalidate()
     }
-    loop()
+    const invalidate = () => {
+      if (!raf && !disposed) raf = requestAnimationFrame(loop)
+    }
+    controls.addEventListener('change', invalidate)
+    invalidate()
 
     const ro = new ResizeObserver(() => {
       const w = el.clientWidth
@@ -94,6 +107,7 @@ function Scene({ file, compact, embed }: { file: FileEntry; compact?: boolean; e
       renderer.setSize(w, h)
       camera.aspect = w / h
       camera.updateProjectionMatrix()
+      invalidate()
     })
     ro.observe(el)
 
@@ -166,7 +180,7 @@ function Scene({ file, compact, embed }: { file: FileEntry; compact?: boolean; e
   }, [file.path, file.size])
 
   return (
-    <div className={cn('flex flex-col gap-2', embed && 'size-full gap-0')}>
+    <div className={cn('flex flex-col gap-2', embed && 'size-full gap-0', compact && 'min-h-0 flex-1')}>
       <div className={cn('flex items-center gap-1', embed && 'hidden')}>
         <Button size="xs" variant="ghost" onClick={() => ctl.current?.reset()}>
           <RotateCcwIcon /> Reset view
@@ -202,7 +216,7 @@ function Scene({ file, compact, embed }: { file: FileEntry; compact?: boolean; e
         className={cn(
           'relative overflow-hidden rounded-lg border',
           theme === 'dark' ? 'bg-gradient-to-b from-neutral-800 to-neutral-950' : 'bg-gradient-to-b from-neutral-50 to-neutral-200',
-          embed ? 'size-full rounded-none border-0' : compact ? 'h-[60vh]' : 'h-[calc(100vh-15rem)] min-h-96',
+          embed ? 'size-full rounded-none border-0' : compact ? 'min-h-72 flex-1' : 'h-[calc(100vh-15rem)] min-h-96',
         )}
       >
         {!info && !error && (

@@ -29,7 +29,7 @@ export function SolidCraftViewer({ file, compact }: { file: FileEntry; compact?:
 
   return (
     <div className="flex flex-col gap-4">
-      <div className={cn('checker flex items-center justify-center overflow-hidden rounded-lg border', compact ? 'h-72' : 'h-[26rem]')}>
+      <div className={cn('checker flex items-center justify-center overflow-hidden rounded-lg border', compact ? 'h-[50vh]' : 'h-[26rem]')}>
         {data.hasThumbnail ? (
           <img src={api.thumb(file.path)} alt="" className="max-h-full max-w-full object-contain" />
         ) : (

@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 import { FileBrowser, FileCard, useVisible } from './file-browser'
 import { usePreview } from './preview'
 
-/** An exports/<name>/ folder. When it has a compare.md, show the profile table and 3MF cards. */
+/** One part from exports/print-files, or an older exports/<name>/ folder. When it has a comparison, show the profile table and 3MF cards. */
 export function PrintBundle({ bundle, recommended }: { bundle: ExportBundle; recommended: string[] }) {
   const { open } = usePreview()
   const files = useVisible(bundle.files)
@@ -83,9 +83,17 @@ export function PrintBundle({ bundle, recommended }: { bundle: ExportBundle; rec
             />
           )
         })}
-        {extras.map((f) => (
-          <FileCard key={f.path} file={f} />
-        ))}
+        {extras.map((f) => {
+          const rec = recommended.includes(f.path)
+          return (
+            <FileCard
+              key={f.path}
+              file={f}
+              highlight={rec}
+              badge={rec ? <Badge className="bg-emerald-600 text-white"><StarIcon className="size-3" /></Badge> : undefined}
+            />
+          )
+        })}
       </div>
     </div>
   )

@@ -8,13 +8,14 @@ import { Markdown } from '@/components/markdown'
 import { RevisionTimeline } from '@/components/revision-timeline'
 import { KIND_META } from '@/components/file-bits'
 import { FileActions } from '@/components/file-actions'
-import { HeroStrip, MoreFiles, PartsGrid, PrintPlan } from '@/components/current-state'
-import { DecisionLog, Priorities, Questions, Requirements } from '@/components/brief-structure'
+import { Marquee, MoreFiles, PartsGrid, PrintPlan, ScenesGrid } from '@/components/current-state'
+import { Questions } from '@/components/brief-structure'
 import { api, useApi, type FileKind, type ProjectDetail, type RevisionDetail } from '@/lib/api'
 import { primaryStl, printPlan, secondaryFiles, splitReview } from '@/lib/tiers'
 import { ChevronRightIcon } from 'lucide-react'
 import { useState } from 'react'
 import { formatRelative } from '@/lib/format'
+import { SHOWCASE } from '@/lib/endpoints'
 import { routes } from '@/lib/routes'
 
 const TABS = ['overview', 'revisions', 'references', 'originals', 'delivery', 'files'] as const
@@ -59,9 +60,13 @@ export function ProjectPage() {
           <TabsList className="flex-wrap">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="revisions">Revisions{count(d.revisions.length)}</TabsTrigger>
+            {!SHOWCASE && (
+              <>
             <TabsTrigger value="references">References{count(vis(d.references))}</TabsTrigger>
             <TabsTrigger value="originals">Originals{count(vis(d.originals))}</TabsTrigger>
             <TabsTrigger value="delivery">Delivery{count(vis(d.delivery))}</TabsTrigger>
+              </>
+            )}
             <TabsTrigger value="files">All files{count(visibleAll.length)}</TabsTrigger>
           </TabsList>
           {tab !== 'overview' && tab !== 'revisions' && (
@@ -140,10 +145,12 @@ function Overview({
 }) {
   const { data: cur } = useApi<RevisionDetail>(d.currentRevision ? api.revision(product, project, d.currentRevision) : null)
   const st = d.brief?.structure
-  const { hero } = cur ? splitReview(cur.review) : { hero: [] }
+  const { hero, scene } = cur ? splitReview(cur) : { hero: [], scene: null }
   const model = cur ? primaryStl(cur) : null
   const plan = cur ? printPlan(cur) : []
-  const more = cur ? secondaryFiles(cur, hero, plan) : []
+  // Only the marquee is on show, so the renders and the STL it replaces are listed under "More".
+  const picture = scene || model ? undefined : hero[0]
+  const more = cur ? secondaryFiles(cur, picture ? [picture] : [], plan, scene ? null : model) : []
   const feedback = cur?.notes?.sections.find((x) => /feedback|next/i.test(x.heading))
 
   return (
@@ -163,7 +170,8 @@ function Overview({
               </Link>
             }
           >
-            <HeroStrip hero={hero} model={model} />
+            <Marquee scene={scene} model={model} picture={picture} />
+            {SHOWCASE && <ScenesGrid r={cur} lead={scene} />}
             {plan.length > 0 && (
               <>
                 <h3 className="pt-2 text-sm font-medium">Print plan</h3>
@@ -188,37 +196,15 @@ function Overview({
           </Section>
         )}
 
-        {st?.purpose && (
-          <Section title="Purpose">
-            <div className="rounded-xl border bg-card p-5">
-              <Markdown source={st.purpose} docPath={d.brief!.path} />
-            </div>
-          </Section>
-        )}
-        {st && st.matters.length > 0 && (
-          <Section title="What matters most">
-            <Priorities matters={st.matters} />
-          </Section>
-        )}
         {st && st.questions.length > 0 && <Section title="Open questions"><Questions items={st.questions} /></Section>}
-        {st && st.requirements.length > 0 && (
-          <Section title="Requirements" count={st.requirements.length}>
-            <Requirements items={st.requirements} />
-          </Section>
-        )}
-        {st && st.decisions.length > 0 && (
-          <Section title="Decisions">
-            <DecisionLog items={st.decisions} />
-          </Section>
-        )}
-        {d.brief ? <FullBrief brief={d.brief} /> : <EmptyState text="No brief.md for this project yet." />}
+        {SHOWCASE ? null : d.brief ? <FullBrief brief={d.brief} /> : <EmptyState text="No brief.md for this project yet." />}
       </div>
 
       <aside className="flex flex-col gap-5">
         <Section title="Revisions" count={d.revisions.length}>
           {d.revisions.length ? <RevisionTimeline product={product} project={project} revisions={d.revisions} /> : <EmptyState text="No revisions yet." />}
         </Section>
-        <Section title="Project folders">
+        {!SHOWCASE && <Section title="Project folders">
           <div className="grid grid-cols-3 gap-2 text-center text-sm">
             {(['references', 'originals', 'delivery'] as const).map((k) => (
               <Link key={k} href={routes.project(product, project, k)} className="rounded-lg border p-3 hover:bg-muted/50">
@@ -227,7 +213,7 @@ function Overview({
               </Link>
             ))}
           </div>
-        </Section>
+        </Section>}
         <KindSummary files={visibleAll} />
       </aside>
     </div>

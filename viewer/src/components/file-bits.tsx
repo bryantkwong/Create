@@ -11,6 +11,7 @@ import {
   PrinterIcon,
   ShapesIcon,
   CuboidIcon,
+  Rotate3dIcon,
   FileTypeIcon,
   type LucideIcon,
 } from 'lucide-react'
@@ -22,6 +23,7 @@ export const KIND_META: Record<FileKind, { label: string; icon: LucideIcon; tint
   markdown: { label: 'Markdown', icon: FileTextIcon, tint: 'text-sky-600 dark:text-sky-400' },
   image: { label: 'Image', icon: ImageIcon, tint: 'text-emerald-600 dark:text-emerald-400' },
   stl: { label: 'STL', icon: BoxIcon, tint: 'text-orange-600 dark:text-orange-400' },
+  gltf: { label: 'glTF scene', icon: Rotate3dIcon, tint: 'text-amber-600 dark:text-amber-400' },
   '3mf': { label: '3MF', icon: PrinterIcon, tint: 'text-lime-600 dark:text-lime-400' },
   sc: { label: 'SolidCraft', icon: ShapesIcon, tint: 'text-indigo-600 dark:text-indigo-400' },
   blend: { label: 'Blender', icon: CuboidIcon, tint: 'text-amber-600 dark:text-amber-400' },

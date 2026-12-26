@@ -16,6 +16,8 @@ export interface PlanPart {
   pick: PlanRow
   others: PlanRow[]
   recommended: boolean
+  /** One 3MF holding several parts or plates. It repeats the single parts, so totals leave it out. */
+  combined: boolean
   /** Review image of the plate, when one exists next to the bundle name. */
   plate: FileEntry | null
 }
@@ -26,13 +28,31 @@ const rank = (name: string) => {
   return i < 0 ? HERO_ORDER.length : i
 }
 
-/** Review renders of the design itself (not plate thumbnails or section views), best first. */
-export function splitReview(review: FileEntry[]): { hero: FileEntry[]; rest: FileEntry[] } {
-  const images = review.filter((f) => f.kind === 'image')
-  const isDesign = (f: FileEntry) => !/p1p|plate|section|sheet/i.test(f.name)
-  const design = images.filter(isDesign).sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name))
-  const hero = design.slice(0, 4)
-  return { hero, rest: review.filter((f) => !hero.includes(f)) }
+const STUDIO = /studio|beauty|blender|lit[-_.]/i
+
+/** The Blender studio render (lit, with materials), from review/ or exports/renders/. Newest wins. */
+export function studioRender(r: Pick<RevisionDetail, 'review' | 'exports'>): FileEntry | null {
+  const all = [...r.review, ...r.exports.flatMap((b) => b.files)]
+  return all.filter((f) => f.kind === 'image' && !f.hidden && STUDIO.test(f.name)).sort((a, b) => b.mtime - a.mtime)[0] ?? null
+}
+
+/** The web 3D studio scene (tools/blend_web.py writes exports/web/*.glb). Newest wins. */
+export function studioScene(r: Pick<RevisionDetail, 'exports'>): FileEntry | null {
+  const all = r.exports.flatMap((b) => b.files)
+  return all.filter((f) => f.kind === 'gltf' && !f.hidden).sort((a, b) => b.mtime - a.mtime)[0] ?? null
+}
+
+/**
+ * Hero: the 3D studio scene when there is one, else the studio render (shows lighting and finish),
+ * then plain review renders. The studio render steps aside for the scene it was made from.
+ */
+export function splitReview(r: Pick<RevisionDetail, 'review' | 'exports'>): { hero: FileEntry[]; rest: FileEntry[]; scene: FileEntry | null } {
+  const scene = studioScene(r)
+  const studio = scene ? null : studioRender(r)
+  const isDesign = (f: FileEntry) => f.kind === 'image' && !/p1p|plate|section|sheet/i.test(f.name) && !STUDIO.test(f.name)
+  const design = r.review.filter(isDesign).sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name))
+  const hero = [...(studio ? [studio] : []), ...design].slice(0, 4)
+  return { hero, rest: r.review.filter((f) => !hero.includes(f)), scene }
 }
 
 function col(headers: string[], re: RegExp) {
@@ -43,7 +63,9 @@ function rows(bundle: ExportBundle): PlanRow[] {
   const c = bundle.compare
   if (!c) return []
   const t = col(c.headers, /time/i)
-  const g = col(c.headers, /filament|weight/i)
+  // Combined projects have a "Filament" column naming the spool as well as "Filament used".
+  const used = col(c.headers, /filament used|weight/i)
+  const g = used >= 0 ? used : col(c.headers, /filament/i)
   const w = col(c.headers, /warn/i)
   const detail = [col(c.headers, /base|layer/i), col(c.headers, /walls/i), col(c.headers, /infill/i)].filter((i) => i > 0)
   return c.rows.map((r) => {
@@ -60,14 +82,29 @@ function rows(bundle: ExportBundle): PlanRow[] {
   })
 }
 
+/** A combined 3MF as one row: its plates added up. */
+function wholeProject(bundle: ExportBundle, plates: PlanRow[]): PlanRow {
+  const grams = sumGrams(plates.map((p) => p.filament))
+  return {
+    label: plates.length === 1 ? 'One plate' : `${plates.length} plates`,
+    file: bundle.files.find((f) => f.kind === '3mf') ?? null,
+    time: sumDurations(plates.map((p) => p.time)),
+    filament: grams == null ? null : `${grams.toFixed(2)} g`,
+    warning: plates.map((p) => p.warning).filter(Boolean).join(' · ') || null,
+    summary: plates.map((p) => p.label.replace(/^\d+ · /, '')).join(' · '),
+  }
+}
+
 /** One entry per export bundle: the recommended mode (else balanced, else first) plus the rest. */
 export function printPlan(r: Pick<RevisionDetail, 'exports' | 'recommended' | 'review'>): PlanPart[] {
   const out: PlanPart[] = []
   for (const bundle of r.exports) {
     const all = rows(bundle)
     if (!all.length) continue
-    const rec = all.find((x) => x.file && r.recommended.includes(x.file.path))
-    const pick = rec ?? all.find((x) => /balanced/i.test(x.label)) ?? all[0]
+    const combined = /^plate$/i.test(bundle.compare?.headers[0]?.trim() ?? '')
+    const whole = combined ? wholeProject(bundle, all) : null
+    const rec = (whole ? [whole] : all).find((x) => x.file && r.recommended.includes(x.file.path))
+    const pick = whole ?? rec ?? all.find((x) => /balanced/i.test(x.label)) ?? all[0]
     const stem = bundle.name
     out.push({
       name: stem.replace(/-v\d+-p1p$/, '').replace(/-p1p$/, ''),
@@ -75,6 +112,7 @@ export function printPlan(r: Pick<RevisionDetail, 'exports' | 'recommended' | 'r
       pick,
       others: all.filter((x) => x !== pick),
       recommended: Boolean(rec),
+      combined,
       plate: r.review.find((f) => f.name.startsWith(stem) && f.kind === 'image') ?? null,
     })
   }
@@ -108,11 +146,12 @@ export function primaryParts(work: RevisionDetail['work']): FileEntry[] {
   return work.flatMap((w) => w.files).filter((f) => f.kind === 'sc')
 }
 
-/** Files that belong in the collapsed "more" tier: everything not hero, plan pick or primary part. */
-export function secondaryFiles(r: RevisionDetail, hero: FileEntry[], plan: PlanPart[]): FileEntry[] {
-  const shown = new Set<string>([...hero.map((f) => f.path), primaryStl(r)?.path ?? '', ...plan.map((p) => p.pick.file?.path ?? ''), ...primaryParts(r.work).map((f) => f.path)])
+/** Files that belong in the collapsed "more" tier: everything not hero, plan pick or primary part. Pass `model` null when the page does not show the STL. */
+export function secondaryFiles(r: RevisionDetail, hero: FileEntry[], plan: PlanPart[], model: FileEntry | null = primaryStl(r)): FileEntry[] {
+  const heroNames = new Set(hero.map((f) => f.name))
+  const shown = new Set<string>([...hero.map((f) => f.path), studioScene(r)?.path ?? '', model?.path ?? '', ...plan.map((p) => p.pick.file?.path ?? ''), ...primaryParts(r.work).map((f) => f.path)])
   const all = [...r.review, ...r.exports.flatMap((b) => b.files), ...r.work.flatMap((w) => w.files), ...r.other]
-  return all.filter((f) => !shown.has(f.path))
+  return all.filter((f) => !shown.has(f.path) && !(f.kind === 'image' && heroNames.has(f.name)))
 }
 
 /** The main 3D model: the largest STL of the revision, outside build scratch folders. */
