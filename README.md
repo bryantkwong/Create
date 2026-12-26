@@ -22,6 +22,17 @@ python3 tools/studio.py revise camera launch-film --from v001
 
 These create v001, v002 and a v003 based on v001. Save in the app first. Each revision copies the source work folder, skips caches and proxies, and starts fresh notes, review and export folders. Open the new copy before editing. Files linked by absolute path or symlink still point to the previous location. Check linked assets before changing them.
 
+To free space, clean up old revisions. By default this only lists what would go:
+
+```sh
+python3 tools/studio.py clean                             # every project, keep the last 3
+python3 tools/studio.py clean camera launch-film          # one project
+python3 tools/studio.py clean camera launch-film --keep 5
+python3 tools/studio.py clean --delete                    # delete permanently
+```
+
+Deleted revisions do not go to the Trash and are not in git. The command keeps an old revision if a script, settings file or Blender file in a remaining revision still points to it, and says which file. Reading compressed Blender files needs `zstd` (`brew install zstd`) or Python 3.14; without it the command stops and deletes nothing. It also lists briefs that link to a deleted revision. Briefs, originals, references and delivery are never touched.
+
 ```text
 projects/camera/launch-film/
 ├── brief.md                 goals, specifications, credits and approvals
@@ -46,7 +57,7 @@ Keep editable names stable, such as `work/3d/hero.blend`. Include the revision o
 
 ## Browse projects
 
-From this folder, run `npm run setup` once, then `npm run dev`. This opens a read-only web viewer at http://127.0.0.1:5173. It shows every project, its brief and revisions, and previews Markdown, images, STL (3D), 3MF slices, SolidCraft and Blender files. See [viewer/README.md](viewer/README.md).
+From this folder, run `npm run setup` once, then `npm run dev`. This opens a read-only web viewer at http://localhost:3000. It shows every project, its brief and revisions, and previews Markdown, images, STL (3D), 3MF slices, SolidCraft and Blender files. See [viewer/README.md](viewer/README.md).
 
 ## Shared folders
 
@@ -80,6 +91,6 @@ The Blender MCP is optional. It is only for live sessions where you watch or edi
 
 ## Printing on the Bambu Lab P1P
 
-[Design limits, profile choices and commands](P1P.md) · [Example comparison and five Bambu Studio projects](projects/printing/p1p-calibration/revisions/v001/exports/xyz-v001-p1p/compare.md)
+[Design limits, profile choices and commands](P1P.md) · [Example comparison and Bambu Studio projects](projects/printing/p1p-calibration/revisions/v001/exports/xyz-v001-p1p/compare.md)
 
-Save the SolidCraft file in the revision's work/cad folder. Run `python3 tools/p1p.py path/to/work/cad/part.sc` to export a fine STL, slice five editable 3MF projects and produce a plate preview and time/material comparison. Codex follows this workflow for printable parts. Manual SolidCraft saves alone do not trigger it.
+Save the SolidCraft file in the revision's work/cad folder. Run `python3 tools/p1p.py path/to/work/cad/part.sc` to slice three editable 3MF projects (balanced, strong and fast) into the revision's `exports/print-files/` folder, shared by all parts, with a plate preview and time/material comparison in `review/`. For multi-part revisions, also save `work/cad/all-parts.json` and run `python3 tools/p1p.py path/to/work/cad/all-parts.json` to output a combined multi-plate `<project>-all-parts-vNNN.3mf` project with each part on its own named plate and its recommended per-plate print settings included. Codex follows this workflow for printable parts. Manual SolidCraft saves alone do not trigger it.

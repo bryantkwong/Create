@@ -19,11 +19,9 @@ Bambu Lab specifies 256 × 256 × 256 mm nominal travel. Use the stock **250 mm 
 |---|---:|---:|---|---:|---|
 | Balanced | 0.20 mm | 3 | 15% gyroid | 5 / 4 | General use and first fit checks |
 | Strong | 0.20 mm | 6 | 25% gyroid | 6 / 5 | Functional parts with enough section for extra walls |
-| Quick | 0.28 mm | 2 | 12% grid | 4 / 3 | Rough prototypes where detail can be sacrificed |
-| Light | 0.20 mm | 2 | 8% cubic | 4 / 3 | Low-load shells. Inspect wide roofs for sag |
-| Fine | 0.12 mm | 3 | 15% gyroid | 7 / 6 | Curves, shallow slopes and small vertical details |
+| Fast | 0.28 mm | 2 | 12% grid | 4 / 3 | Rough prototypes where detail can be sacrificed |
 
-These are custom starting points based on the installed P1P Standard, Strength, Extra Draft and Fine processes. The material profile controls temperature, cooling and flow. Generic PLA uses 220 °C nozzle, 65 °C textured plate and 12 mm³/s maximum volumetric speed in the tested version. Check the actual spool range. Consider PETG for tougher or warmer applications after checking requirements. Validate loads with real prints. No strength rating is implied.
+These are custom starting points based on the installed P1P Standard, Strength and Extra Draft processes. The material profile controls temperature, cooling and flow. Generic PLA uses 220 °C nozzle, 65 °C textured plate and 12 mm³/s maximum volumetric speed in the tested version. Check the actual spool range. Consider PETG for tougher or warmer applications after checking requirements. Validate loads with real prints. No strength rating is implied.
 
 ## Build from a saved SolidCraft revision
 
@@ -33,10 +31,11 @@ Run from Design on macOS with Bambu Studio and SolidCraft in Applications. Repla
 python3 tools/p1p.py projects/printing/p1p-calibration/revisions/v001/work/cad/xyz.sc
 ```
 
-- Default generates all five. For a subset, repeat `--mode balanced --mode strong`. Other options include `--filament "Bambu PLA Basic"`, `--filament "Generic PETG"`, `--supports` for automatic supports and `--brim` for an outer brim. Defaults are supports off and automatic brim.
+- Default generates all three. For a subset, repeat `--mode balanced --mode strong`. Older revisions may also hold quick (now fast), light, fine or eco files. Other options include `--filament "Bambu PLA Basic"`, `--filament "Generic PETG"`, `--supports` for automatic supports and `--brim` for an outer brim. Defaults are supports off and automatic brim.
 - The tool exports an STL from the saved native file, resolves installed profiles including their inherited settings and machine templates, then calls Bambu Studio locally. It reads the sliced 3MF back and checks the printer, plate, material ID, process settings, geometry bounds and embedded toolpath. It rejects bounding boxes crossing the excluded corner even when a cutout could clear it. Check actual toolpaths in Studio.
-- Open the chosen file under `exports/<part>-vNNN-p1p/` **as a project** to retain settings. See `compare.md` for estimates and warnings, and `review/` for the plate thumbnail. A thumbnail cannot verify individual layers. Confirm the selected device, plate, spool and support placement in Studio. Re-slice after any changes.
-- Use `python3 tools/studio.py revise <product> <project>` before regenerating an existing output set. Keep separate parts in separate .sc files. Assemblies, multicolor jobs, custom nozzles and other plates need separate setup and validation.
+- Every part's 3MFs go together in `exports/print-files/`, named `<part>-vNNN-<mode>.3mf`, and nothing else goes there. The comparison and plate thumbnail go to `review/<part>-vNNN-p1p.md` and `.png`, the intermediate STL to `work/cad/`.
+- Open the chosen file **as a project** to retain settings. "Import geometry only" and File > Import drop them. The tool names every changed process setting in the 3MF, because Studio resets unlisted ones to the stock preset on open. Files in older `exports/<part>-vNNN-p1p/` folders lack that list. Run `python3 tools/print_files.py <revision folder>` to make corrected copies in `exports/print-files/`. See the comparison for estimates and warnings. A thumbnail cannot verify individual layers. Confirm the selected device, plate, spool and support placement in Studio. Re-slice after any changes.
+- Use `python3 tools/studio.py revise <product> <project>` before regenerating an existing output set. Keep separate parts in separate .sc files. Custom nozzles and other plates need separate setup and validation.
 
 ### Build from a Blender model
 
@@ -57,6 +56,41 @@ python3 tools/solid.py check <revision>/work/cad/part.sc --section x=12
 ```
 
 This works on any `.sc`, including wrapped Blender meshes, and takes a second or two. It reports the size, volume and any open body, compares the P1P limits and the size you expect, and saves an overall view and a cutaway in `review/`. Open both pictures. Choose a section through the bore, socket or wall that matters. Wall thickness and overhangs still need checking by eye and in the slicer preview.
+
+### Multi-part revisions (combined multi-plate project)
+
+Whenever a printable revision has multiple parts, **always** generate a combined multi-plate Bambu Studio project alongside the per-part files so the user can open one `.3mf` with every part arranged on its own named plate and carrying its own recommended print settings (mode, walls, infill, layer height, supports, brim and filament slot/color).
+
+Save `work/cad/all-parts.json` next to the `.sc` parts and pass it to `tools/p1p.py`:
+
+```sh
+python3 tools/p1p.py projects/pikmin/standing-vase-blue/revisions/v001/work/cad/all-parts.json
+```
+
+```json
+{
+  "name": "standing-vase-blue-all-parts",
+  "base_mode": "balanced",
+  "filaments": [
+    {"name": "Generic PLA", "color": "#1F5FBF"},
+    {"name": "Generic PLA", "color": "#FFFFFF"},
+    {"name": "Generic PLA", "color": "#161616"}
+  ],
+  "plates": [
+    {"name": "Joint fit test", "parts": ["joint-fit-test"], "mode": "balanced", "supports": false, "brim": false, "filament": 1},
+    {"name": "Legs", "parts": ["leg-right", "leg-left"], "mode": "strong", "supports": false, "brim": true, "filament": 1},
+    {"name": "Standing body", "parts": ["standing-body"], "mode": "balanced", "supports": true, "brim": true, "filament": 1},
+    {"name": "Standing base", "parts": ["standing-base"], "mode": "balanced", "supports": false, "brim": false, "filament": 1},
+    {"name": "Eye whites", "parts": ["eye-whites"], "mode": "balanced", "supports": false, "brim": true, "filament": 2},
+    {"name": "Eye pupils", "parts": ["eye-pupils"], "mode": "balanced", "supports": false, "brim": false, "filament": 3}
+  ]
+}
+```
+
+- `tools/p1p.py` computes the object-level `print_params` difference between each plate's target preset (`balanced`, `strong` or `fast`, plus `supports`, `brim`, `round_footprint` and optional `overrides`) and `base_mode`, slices all plates in one Bambu Studio `--load-assemble-list` run, names changed base settings in `Metadata/project_settings.config`, and verifies every plate's G-code, bed bounds, cutter exclusion, plate name, filament slot and per-object overrides in `Metadata/model_settings.config`.
+- A filament entry can set `"min_layer_time": 5` (seconds). Small, tall or thin prints are often held back by the profile's 8 s. Lower it only for parts with long open walls that cool well, and say so in notes.md.
+- A part can carry its own process settings: `{"part": "bin", "overrides": {"wall_loops": "1"}}`. Plate settings still apply to the rest.
+- It writes `exports/print-files/<name>-vNNN.3mf` (default `<project>-all-parts-vNNN.3mf`), a per-plate summary table in `review/<name>-vNNN-p1p.md`, and a tiled composite plate preview in `review/<name>-vNNN-p1p.png`. Always open the `.3mf` **as a project** in Bambu Studio so every plate keeps its per-object settings and filament mapping.
 
 ## Sources
 

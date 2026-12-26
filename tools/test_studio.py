@@ -1,4 +1,5 @@
 import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -42,6 +43,53 @@ class RevisionTest(unittest.TestCase):
                     studio.create("new", "..", "launch")
                 self.assertEqual((first / file).read_text(), "one")
                 self.assertEqual((second / file).read_text(), "two")
+
+    def test_clean_keeps_newest_and_used(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            shutil.copytree(studio.ROOT / "templates", root / "templates")
+            with patch.object(studio, "ROOT", root):
+                a = [studio.create("new", "demo", "vase")]
+                a += [studio.create("revise", "demo", "vase") for _ in range(5)]
+                b = studio.create("new", "demo", "sitter")
+                (b / "work/3d/build.py").write_text("open(PK + '/vase/revisions/v002/work/3d/a.py')")
+                (a[1] / "work/3d/a.py").write_text("open('../v001/x')")
+                (a[5] / "notes.md").write_text("Based on ../v003/notes.md")  # prose does not count
+                old, used = studio.clean()
+                self.assertEqual(old, [a[2]])
+                self.assertEqual(set(used), {a[0], a[1]})
+                self.assertTrue(all(v.is_dir() for v in a))  # listing deletes nothing
+                studio.clean("demo", "sitter", keep=1, delete=True)
+                self.assertTrue(all(v.is_dir() for v in a))  # other projects untouched
+                studio.clean(delete=True)
+                self.assertEqual([v.is_dir() for v in a], [True, True, False, True, True, True])
+                self.assertTrue((a[0].parents[1] / "brief.md").is_file())
+                self.assertEqual(studio.create("revise", "demo", "vase").name, "v007")
+                for bad in ({"keep": 0}, {"product": "nope"}):
+                    with self.assertRaises(ValueError):
+                        studio.clean(**bad)
+
+    @unittest.skipUnless(shutil.which("zstd"), "needs zstd")
+    def test_clean_reads_compressed_blend(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            shutil.copytree(studio.ROOT / "templates", root / "templates")
+            with patch.object(studio, "ROOT", root):
+                a = [studio.create("new", "demo", "vase")]
+                a += [studio.create("revise", "demo", "vase") for _ in range(4)]
+                packed = subprocess.run(["zstd", "-c"], input=b"BLENDER //../../vase/revisions/v001/a.blend",
+                                        capture_output=True, check=True).stdout
+                blend = a[4] / "work/3d/scene.blend"
+                blend.write_bytes(packed)
+                self.assertEqual(studio.clean(), ([a[1]], {a[0]: blend}))
+                with patch.object(studio.shutil, "which", return_value=None), \
+                        patch.dict("sys.modules", {"compression": None}):
+                    with self.assertRaises(ValueError):
+                        studio.clean(delete=True)
+                blend.write_bytes(packed[:20])  # damaged file: stop, delete nothing
+                with self.assertRaises(Exception):
+                    studio.clean(delete=True)
+                self.assertTrue(all(v.is_dir() for v in a))
 
 
 if __name__ == "__main__":
