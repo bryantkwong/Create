@@ -8,6 +8,22 @@
 - Show a concise summary and link the brief before production. Resolve essential uncertainties before dependent work. If the user asks to review or approve the brief first, wait for their approval. Keep optional defaults visible and never infer approval.
 - Use requirement IDs to guide design choices and check the result. Record targets, evidence, untested items and feedback in the current revision’s notes.md. Update the brief when decisions change. Never rewrite earlier revision notes.
 
+## Choose the lead 3D app
+
+- Pick the lead app by what defines the shape, before modeling. Record the choice and reason in the brief's design approach. Follow the user's choice if they name an app.
+
+| Lead | Use when | Examples |
+|---|---|---|
+| Blender only | Form, look or motion matters and nothing has to fit to a tolerance | Characters, figurines, organic sculpts, scenes, renders, animation |
+| Blender first, then SolidCraft | The visible form is organic but some features must fit, or the look is still open and a quick blockout would settle it. SolidCraft then makes the mechanical parts, or rebuilds the agreed shape with editable dimensions | Figurine with a tube bore or pegs, sculpted body on a dimensioned base |
+| SolidCraft first | Dimensions, mating parts or later parameter changes define the part. Use Blender for the studio render | Brackets, bins, enclosures, adapters |
+
+- Build with Python scripts in both apps, so any revision can be rebuilt with one command. Keep the script in `work/3d/` or `work/cad/` with dimensions as named values at the top. Start from the examples in [tools/README.md](tools/README.md), which use the shared helpers in `tools/solid.py` and `tools/blender_kit.py`. Do not copy or run code from another project or an older revision. If a helper is missing and other projects would use it, add it to the shared files without changing what the existing ones build.
+- While the shape is still changing, build with `--draft` and review that. Build at full detail before measuring fits, slicing or handoff.
+- After each build, run `python3 tools/solid.py check <part.sc>` and open both pictures before slicing.
+- Use the SolidCraft MCP to look up commands, try a feature or inspect a design. Put what works into the build script. Use the Blender MCP only when the user asks for a live session in an open Blender window, then save the scene and copy the result into the script.
+- Blender-led printable parts still follow the P1P steps below. See [Build from a Blender model](P1P.md#build-from-a-blender-model).
+
 ## Production
 
 - Keep originals and previous revisions intact. Save new editable work under the current revision. Check linked media and the active app document before making changes.
@@ -17,6 +33,6 @@
 
 ## P1P fabrication
 
-- Read [P1P.md](P1P.md) before modeling physical parts. Default all printable designs to the Bambu Lab P1P. Keep render-only work separate. Use SolidCraft for parametric solids, millimeters and Z up. Design to the stock exclusion and height limits before detailing.
-- Save one oriented printable part per `work/cad/<part>.sc`. After each printable revision, run `python3 tools/p1p.py <absolute-path-to-part.sc>` for each part. Generate all five Bambu Studio projects unless the user requests a subset. Choose material, supports and brim per geometry and known printer setup. Disclose any default assumptions.
+- Read [P1P.md](P1P.md) before modeling physical parts. Default all printable designs to the Bambu Lab P1P. Keep render-only work separate. Use SolidCraft for parametric solids and Blender for organic forms, as chosen above. Work in millimeters, Z up. Design to the stock exclusion and height limits before detailing.
+- Save one oriented printable part per `work/cad/<part>.sc`, including parts modeled in Blender. After each printable revision, run `python3 tools/p1p.py <absolute-path-to-part.sc>` for each part. Generate all five Bambu Studio projects unless the user requests a subset. Choose material, supports and brim per geometry and known printer setup. Disclose any default assumptions.
 - This is a required finishing step for Codex, not a background save hook. Check the preview and compare.md, verify part dimensions against the brief and inspect warnings. Check first-layer contact, unsupported features, top surfaces, holes and load direction. Record the recommended project and tradeoffs in notes.md. Link the editable source, recommended 3MF and comparison in the handoff. Never send a print automatically.

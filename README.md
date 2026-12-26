@@ -72,6 +72,12 @@ For video, use Blender's Video Sequencer and keep the timeline in `work/video/`.
 
 Run `python3 tools/test_studio.py` to test revision behavior in a temporary directory.
 
+### Blender and SolidCraft
+
+Agents build models with Python scripts that run both apps in the background, so no window needs to be open. [AGENTS.md](AGENTS.md#choose-the-lead-3d-app) has the rules for choosing an app, and [tools/README.md](tools/README.md) has the shared helpers and starter scripts.
+
+The Blender MCP is optional. It is only for live sessions where you watch or edit in an open Blender window. To set it up, install uv (`brew install uv`), run `uvx mcp-for-blender==2.0.3 install-addon`, and enable **Interface: MCP for Blender** in Blender's add-on preferences. Clients other than Codex also need the `blender` server from `.codex/config.toml` in their own settings, including `BLENDER_MCP_DISABLE_TELEMETRY=1`.
+
 ## Printing on the Bambu Lab P1P
 
 [Design limits, profile choices and commands](P1P.md) · [Example comparison and five Bambu Studio projects](projects/printing/p1p-calibration/revisions/v001/exports/xyz-v001-p1p/compare.md)

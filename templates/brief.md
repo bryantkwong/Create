@@ -31,7 +31,7 @@ Give each requirement a stable ID. Distinguish user requests, technical limits a
 
 ## Design approach
 
-[Describe the proposed solution and why it fits the priorities. Include the relevant dimensions, materials, format, platform or production constraints. Identify the smallest useful prototype and the first thing to test.]
+[Describe the proposed solution and why it fits the priorities. Include the relevant dimensions, materials, format, platform or production constraints. For 3D work, name the lead app (Blender only, Blender first or SolidCraft first) and why. Identify the smallest useful prototype and the first thing to test.]
 
 ## Deliverables and review
 

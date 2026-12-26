@@ -33,6 +33,8 @@ For mixed projects, identify dependencies. A product animation may need locked g
 
 Write the project’s [brief](templates/brief.md) in the user's terms. Remove unused prompts. Make each essential requirement testable, including visual judgments through a specific comparison or review. Keep proposed solutions distinct from the user's needs. For example, “keep the wash mitt away from grit” is a goal. A 5.7 mm slot is one proposed way to achieve it. Check that the user wants sediment to pass through before optimizing the slot.
 
+For 3D work, name the lead app (Blender only, Blender first or SolidCraft first) and why, using the table in [AGENTS.md](AGENTS.md#choose-the-lead-3d-app). Ask the user only if the answer changes what they get, such as whether they need to edit dimensions later.
+
 Summarize the proposed approach, the most important tradeoff and unresolved decisions. Wait for answers before committing to work that depends on them. For missing optional details, record reasonable defaults. Never treat silence as approval.
 
 ## Use the brief throughout

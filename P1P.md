@@ -38,6 +38,26 @@ python3 tools/p1p.py projects/printing/p1p-calibration/revisions/v001/work/cad/x
 - Open the chosen file under `exports/<part>-vNNN-p1p/` **as a project** to retain settings. See `compare.md` for estimates and warnings, and `review/` for the plate thumbnail. A thumbnail cannot verify individual layers. Confirm the selected device, plate, spool and support placement in Studio. Re-slice after any changes.
 - Use `python3 tools/studio.py revise <product> <project>` before regenerating an existing output set. Keep separate parts in separate .sc files. Assemblies, multicolor jobs, custom nozzles and other plates need separate setup and validation.
 
+### Build from a Blender model
+
+`tools/p1p.py` only reads `.sc` files, so a Blender part needs one more step before slicing.
+
+1. Model at 1 Blender unit = 1 mm, Z up, in the print orientation. Size bores, pegs and sockets from numbers in a script, not by eye. Model purely mechanical mating parts in SolidCraft.
+2. Export each part with `kit.export_part()` from `tools/blender_kit.py`. It writes the STL in mm and stops if the mesh is open or has unexpected loose pieces.
+3. Run `python3 tools/solid.py wrap <revision>/work/3d/build/part.stl`. It saves `work/cad/part.sc` and confirms that the size did not change.
+4. Check the part as described below, then run `tools/p1p.py` on the `.sc`.
+
+The wrapped `.sc` holds a mesh with no parametric history. Change the shape in Blender, then repeat steps 2 to 4, in a new revision if the part was already sliced. Name the `.blend` or build script as the editable source in notes.md. Sculpts often need `--supports` and `--brim`.
+
+### Check a part quickly
+
+```sh
+python3 tools/solid.py check <revision>/work/cad/part.sc --size 40,25,10
+python3 tools/solid.py check <revision>/work/cad/part.sc --section x=12
+```
+
+This works on any `.sc`, including wrapped Blender meshes, and takes a second or two. It reports the size, volume and any open body, compares the P1P limits and the size you expect, and saves an overall view and a cutaway in `review/`. Open both pictures. Choose a section through the bore, socket or wall that matters. Wall thickness and overhangs still need checking by eye and in the slicer preview.
+
 ## Sources
 
 - [Bambu Lab Wiki on nominal volume, stock limits and the cutter exclusion](https://wiki.bambulab.com/en/knowledge-sharing/print-volume-limitations)
