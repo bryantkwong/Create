@@ -57,7 +57,7 @@ Keep editable names stable, such as `work/3d/hero.blend`. Include the revision o
 
 ## Browse projects
 
-From this folder, run `npm run setup` once, then `npm run dev`. This opens a read-only web viewer at http://localhost:3000. It shows every project, its brief and revisions, and previews Markdown, images, STL (3D), 3MF slices, SolidCraft and Blender files. See [viewer/README.md](viewer/README.md).
+From this folder, run `npm run setup` once, then `npm run dev`. This opens a web viewer at http://localhost:3000. It never changes your projects. It shows every project, its brief and revisions, and previews Markdown, images, STL (3D), 3MF slices, SolidCraft and Blender files. You can measure, cut and stress test parts, and pin notes on them for Claude Code. See [viewer/README.md](viewer/README.md).
 
 ## Shared folders
 

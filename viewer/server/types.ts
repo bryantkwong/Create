@@ -1,5 +1,7 @@
 // Shared between server and client (client imports with `import type`).
 
+import type { Setup, StressResult } from '../src/lib/stress/solve.ts'
+
 export type FileKind =
   | 'markdown'
   | 'image'
@@ -129,4 +131,30 @@ export interface IndexEntry extends FileEntry {
 export interface InspectResult {
   kind: FileKind
   [key: string]: unknown
+}
+
+/** A change to make, pinned on a model in the viewer. Kept in scratch/viewer/, read by tools/viewer_notes.py. */
+export interface Note {
+  id: string
+  /** Repo-relative path of the model it was pinned on. */
+  file: string
+  /** Named part, in a 3D scene. */
+  part: string | null
+  /** In the file's own coordinates: mm for parts, metres with Y up for .glb scenes. */
+  point: [number, number, number]
+  normal: [number, number, number]
+  units: 'mm' | 'm'
+  text: string
+  status: 'open' | 'done'
+  picture: string | null
+  created: string
+}
+
+export interface SavedStress {
+  file: string
+  /** The STL that was tested. */
+  mesh: string
+  created: string
+  setup: Setup
+  result: StressResult
 }

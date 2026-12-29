@@ -1,6 +1,6 @@
 # Design Viewer
 
-A read-only web app for browsing `projects/`: every product, project, revision and file, previewed in its own format. One Next.js app, two ways to run it:
+A web app for browsing `projects/`, which it never changes: every product, project, revision and file, previewed in its own format. One Next.js app, two ways to run it:
 
 | | Local site | Public site |
 |---|---|---|
@@ -46,9 +46,9 @@ The app reads the workspace one level up. To point it at another workspace, set 
 |---|---|
 | `.md` | Rendered with GFM tables. Relative links route inside the app. A Source toggle shows the raw text. |
 | `.png` `.jpg` … | Fit, 100%, zoom (⌘ + scroll) and drag to pan |
-| `.stl` | Interactive three.js view (Z up), with bounding box in mm, triangle count, wireframe and grid. Files over 30 MB ask before loading. |
+| `.stl` | Interactive three.js view (Z up), with bounding box in mm, triangle count, wireframe and grid, plus [tools](#tools-for-parts). Files over 30 MB ask before loading. |
 | `.3mf` | The Bambu plate, top and object thumbnails, estimated time and filament, material, footprint, slicer warnings and key process settings |
-| `.sc` | The SolidCraft thumbnail (when saved), parameters, feature timeline and bodies |
+| `.sc` | The part in 3D with the same tools as `.stl` (see [Tools for parts](#tools-for-parts)), parameters, feature timeline and bodies |
 | `.glb` `.gltf` | Interactive three.js scene. Files from `tools/blend_web.py` open as the Blender studio: render camera, area lights, baked backdrop and shadows, and Blender's exact view transform and look (as a colour LUT). By default the sweep is replaced with a closed round studio, so you can orbit all 360° and see the back. Orbit stays inside the room (toggle). The toolbar sets turntable speed, exposure, backdrop color, and the softboxes: how many (1–8), and the color, angle, height and power of each or of the whole rig (see below). A revision with an `exports/web/*.glb` shows it live as the lead Design tile. Other glTF files open in a neutral room. |
 | `.blend` | The preview Blender embeds on save, plus the Blender version. It's read from the first compressed frame, so 20 MB files stay fast. |
 | `.py` `.json` `.toml` … | Syntax highlighting, line numbers and wrap. JSON is pretty-printed. |
@@ -56,6 +56,24 @@ The app reads the workspace one level up. To point it at another workspace, set 
 | anything else | Metadata, plus Reveal in Finder, Open in app and Download |
 
 The eye icon shows hidden files (`.gitkeep`, `.DS_Store`, `*.blend1` backups and caches).
+
+## Tools for parts
+
+Local site only. Open an `.stl` or `.sc` file.
+
+- **Measure.** Click two points. They jump to a nearby corner of the mesh, so curves are approximate.
+- **Section.** Cut along X, Y or Z, drag the cut, flip the side.
+- **Stress test.** Mark what holds the part and where the load goes, enter the weight, choose which way is down and how it is printed. A spot can be round, a band (a strap or rail) or a whole face. "Can only push" is for a part that rests on something and could lift off. It takes about half a minute and shows a colour map, the bend and an estimated margin.
+- **Note.** Pin a change on the model for Claude Code. `python3 tools/viewer_notes.py` lists the open ones.
+
+360° `.glb` scenes have Note too, and a slider that pulls the named parts apart.
+
+### What the stress test is worth
+
+It is an estimate with plain elastic PLA: solid walls, a weak infill core, small cubes. It solves on two grids and gives no margin when they differ by more than 15%. It leaves out slow sagging, heat, knocks, screws and wall anchors, tipping and print flaws, and does not count the marked spots themselves. The limits are 20 MPa along the layers and 10 across them. The second is a guess. Infill stiffness is an estimate too.
+
+- Checks: a cantilever within 5% of the textbook, and the duffle hook at 3.0 MPa against 2.8 in its own flat check.
+- Code: `src/lib/stress/`, with no dependencies. `node tools/stress.mjs <saved test>` runs the same code from the command line.
 
 ## Blender scenes in 3D
 
@@ -78,8 +96,8 @@ This writes `<revision>/exports/web/<scene>.glb`. It takes about 7 minutes with 
 
 - The local site listens on this computer only and refuses requests addressed to any other host name.
 - Every path is confined to `<root>/projects`. The server rejects `..`, absolute paths and symlinks that escape that folder.
-- The app never writes, moves or deletes files.
-- The only non-GET route is **Reveal in Finder / Open in app**. It runs `/usr/bin/open` without a shell, only for same-origin requests, and only on paths that passed the same check.
+- The app never writes, moves or deletes anything in `projects/`. Notes, stress tests and exported meshes go to `scratch/viewer/<product>/<project>/<revision>/`, which git ignores. `server/drafts.ts` is the only code that writes. It takes folder names from a checked project path, refuses links and limits sizes.
+- Every POST must come from the viewer's own page on this computer. **Reveal in Finder / Open in app** runs `/usr/bin/open` without a shell, only on paths that passed the same check. A `.sc` part without a current print STL is exported with `solidcraft-cli`, one at a time.
 - Raw files are served with `nosniff` and a sandbox CSP.
 
 ## Layout

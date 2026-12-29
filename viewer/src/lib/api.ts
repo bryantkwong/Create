@@ -100,11 +100,18 @@ export function useText(url: string | null, maxBytes = 2 * 1024 * 1024) {
 
 export { api } from './endpoints'
 
-export async function osOpen(path: string, reveal: boolean) {
-  const r = await fetch('/api/os/open', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ path, reveal }),
-  })
-  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? r.statusText)
+/** Local site only: sends something to the viewer's own server. */
+export async function post<T>(url: string, body: unknown): Promise<T> {
+  const r = await fetch(`/api${url}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const data = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(data.error ?? r.statusText)
+  return data as T
 }
+
+/** Puts a newer answer in the cache, such as the list a change came back with. */
+export function putApi(url: string, data: unknown) {
+  store.set(url, { data, at: Date.now() })
+  emit()
+}
+
+export const osOpen = (path: string, reveal: boolean) => post<unknown>('/os/open', { path, reveal })

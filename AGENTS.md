@@ -24,6 +24,11 @@
 - Use the SolidCraft MCP to look up commands, try a feature or inspect a design. Put what works into the build script. Use the Blender MCP only when the user asks for a live session in an open Blender window, then save the scene and copy the result into the script.
 - Blender-led printable parts still follow the P1P steps below. See [Build from a Blender model](P1P.md#build-from-a-blender-model).
 
+## Notes from the viewer
+
+- When the user asks to work through viewer notes, run `python3 tools/viewer_notes.py <product>/<project>` first and open each note's picture. Treat the notes as feedback on the revision they are pinned on: make the changes in a new revision, following the steps above. Close each one with `--done ID` once its change is built and checked.
+- The viewer's stress test (also `node tools/stress.mjs`) is an estimate. Report it as one, with what it leaves out, and keep a real load test in the acceptance checks.
+
 ## Production
 
 - Keep originals and previous revisions intact. The only exception is `python3 tools/studio.py clean`, which keeps the last 3 revisions per project: run it only when the user asks, show its list first, and add `--delete` only once they want those revisions gone. Then fix the brief links it reports. Save new editable work under the current revision. Check linked media and the active app document before making changes.

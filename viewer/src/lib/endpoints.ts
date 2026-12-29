@@ -15,6 +15,9 @@ const live = {
   raw: (path: string, download = false) => `/api/file/raw?path=${enc(path)}${download ? '&download=1' : ''}`,
   thumb: (path: string, entry?: string) => `/api/file/thumb?path=${enc(path)}${entry ? `&entry=${enc(entry)}` : ''}`,
   health: () => '/api/health',
+  notes: (path: string) => `/api/drafts/notes?path=${enc(path)}`,
+  stress: (path: string) => `/api/drafts/stress?path=${enc(path)}`,
+  mesh: (path: string) => `/api/drafts/mesh?path=${enc(path)}`,
 }
 
 /** Public site: the same answers, written to files. */
@@ -28,6 +31,10 @@ const gathered: typeof live = {
   raw: (path) => `/files/${encPath(path)}`,
   thumb: (path) => `/files/${encPath(path)}`,
   health: () => '/data/projects.json',
+  // Drafts exist on the local site only. Nothing asks for these.
+  notes: () => '/data/none.json',
+  stress: () => '/data/none.json',
+  mesh: () => '/data/none.json',
 }
 
 export const api = SHOWCASE ? gathered : live

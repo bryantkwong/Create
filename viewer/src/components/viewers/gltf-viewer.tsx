@@ -7,8 +7,11 @@ import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js'
-import { BoxIcon, CameraIcon, LampIcon, LockIcon, Maximize2Icon, Rotate3dIcon, SlidersHorizontalIcon, SunIcon } from 'lucide-react'
+import { BoxIcon, CameraIcon, LampIcon, LockIcon, Maximize2Icon, MessageSquarePlusIcon, Rotate3dIcon, SlidersHorizontalIcon, SunIcon, UnfoldHorizontalIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { SHOWCASE } from '@/lib/endpoints'
+import { Notes } from './notes'
+import { createStage, type Stage } from './stage'
 import { usePreview } from '@/components/preview'
 import { api, type FileEntry } from '@/lib/api'
 import { formatBytes } from '@/lib/format'
@@ -51,6 +54,8 @@ interface Info {
   meta: WebMeta | null
   triangles: number
   size: [number, number, number]
+  /** Named parts that can be pulled apart */
+  parts: number
 }
 
 interface Controls {
@@ -63,6 +68,8 @@ interface Controls {
   /** Softboxes and backdrop colour. The object from onLook means "as in the file". */
   setLook: (look: Look) => void
   setExposure: (ev: number) => void
+  /** 0: as built, 1: fully pulled apart. */
+  setApart: (k: number) => void
 }
 
 const DEFAULT_RPM = 1.2
@@ -71,6 +78,8 @@ const keptLooks = new Map<string, Look>()
 const NEUTRAL_ROOM = '#2a2a2e'
 /** Before the wall colour has been worked out, and for scenes without a baked backdrop. */
 const PLAIN_WALL = '#cbc8c4'
+
+const NOWHERE = new THREE.Vector3()
 
 let rectLibReady = false
 
@@ -110,6 +119,10 @@ function Scene({ file, compact, embed }: { file: FileEntry; compact?: boolean; e
   const [look, setLook] = useState<Look | null>(null)
   const [wallColor, setWallColor] = useState(PLAIN_WALL)
   const [panel, setPanel] = useState(false) // embedded tile: controls on demand
+  const [stage, setStage] = useState<Stage | null>(null)
+  const [noting, setNoting] = useState(false)
+  const [apart, setApart] = useState(0)
+  const tools = !embed && !SHOWCASE
   const { open } = usePreview()
 
   useEffect(() => {
@@ -219,6 +232,16 @@ function Scene({ file, compact, embed }: { file: FileEntry; compact?: boolean; e
         lookState = 'changed'
         invalidate()
       },
+      setApart: (k) => {
+        for (const p of pieces) {
+          p.now.copy(p.way).multiplyScalar(k)
+          const world = p.rest.clone().add(p.now)
+          p.mesh.position.copy(p.mesh.parent ? p.mesh.parent.worldToLocal(world) : world)
+          p.mesh.updateMatrixWorld(true)
+        }
+        renderer.shadowMap.needsUpdate = true
+        invalidate()
+      },
       setExposure: (e) => {
         renderer.toneMappingExposure = baseExposure * 2 ** e
         if (grade) grade.exposure = renderer.toneMappingExposure
@@ -227,6 +250,19 @@ function Scene({ file, compact, embed }: { file: FileEntry; compact?: boolean; e
     }
 
     let grade: Grade | null = null
+    const draw = () => (grade ? grade.render(scene, camera) : renderer.render(scene, camera))
+    // Named parts that can be pulled apart, each with its rest place and the way it moves
+    let pieces: { mesh: THREE.Mesh; rest: THREE.Vector3; way: THREE.Vector3; now: THREE.Vector3 }[] = []
+    let targets: THREE.Mesh[] = []
+    const picking = createStage({
+      units: 'm',
+      renderer,
+      camera,
+      draw,
+      targets: () => targets,
+      shift: (part) => pieces.find((p) => p.mesh.name === part)?.now ?? NOWHERE,
+      partOf: (o) => o.name || null,
+    })
     // Draw only when something changed: an idle scene costs nothing. While the view moves on a slow
     // machine the resolution steps down to hold the frame rate, then one sharp frame follows at rest.
     let raf = 0
@@ -265,8 +301,8 @@ function Scene({ file, compact, embed }: { file: FileEntry; compact?: boolean; e
         }
         if (lookState !== 'done') invalidate()
       }
-      if (grade) grade.render(scene, camera)
-      else renderer.render(scene, camera)
+      draw()
+      picking.drawn()
       if (moving) invalidate()
     }
     const invalidate = () => {
@@ -346,6 +382,15 @@ function Scene({ file, compact, embed }: { file: FileEntry; compact?: boolean; e
         const size = box.getSize(new THREE.Vector3())
         const center = box.getCenter(new THREE.Vector3())
         const radius = Math.max(size.length() / 2, 1e-3)
+        targets = subjectMeshes
+        const loose = subjectMeshes.filter((m) => m.name && !/^(shelf|wall|floor|camera)$/i.test(m.name))
+        const middle = loose.reduce((b, m) => b.expandByObject(m), new THREE.Box3()).getCenter(new THREE.Vector3())
+        pieces = loose.map((mesh) => ({
+          mesh,
+          rest: mesh.getWorldPosition(new THREE.Vector3()),
+          way: new THREE.Box3().setFromObject(mesh).getCenter(new THREE.Vector3()).sub(middle).multiplyScalar(1.5),
+          now: new THREE.Vector3(),
+        }))
 
         // Colour management
         const vt = meta?.color.view_transform ?? ''
@@ -549,7 +594,8 @@ function Scene({ file, compact, embed }: { file: FileEntry; compact?: boolean; e
         applyLock()
         renderer.shadowMap.needsUpdate = true
         reset()
-        setInfo({ meta, triangles, size: [size.x, size.y, size.z] })
+        setInfo({ meta, triangles, size: [size.x, size.y, size.z], parts: pieces.length })
+        setStage(picking.stage)
       } catch (e) {
         if (!disposed) setError((e as Error).message)
       }
@@ -562,6 +608,8 @@ function Scene({ file, compact, embed }: { file: FileEntry; compact?: boolean; e
       ro.disconnect()
       io.disconnect()
       el.removeEventListener('wheel', passWheel, { capture: true })
+      picking.dispose()
+      setStage(null)
       controls.dispose()
       owned.forEach((o) => o.dispose())
       softboxObjs.forEach((o) => o.dispose())
@@ -631,6 +679,10 @@ function Scene({ file, compact, embed }: { file: FileEntry; compact?: boolean; e
             onChange={(v) => (setEv(v), ctl.current?.setExposure(v))}
             text={`${ev > 0 ? '+' : ''}${ev.toFixed(1)} EV`}
           />
+          {tools && info && info.parts > 1 && (
+            <Slider label="Pull parts apart" icon={<UnfoldHorizontalIcon className="size-3.5" />} min={0} max={1} step={0.02} value={apart} reset={0} onChange={(v) => (setApart(v), ctl.current?.setApart(v))} text={`${Math.round(apart * 100)}%`} />
+          )}
+          {tools && <Toggle on={noting} onChange={setNoting} icon={<MessageSquarePlusIcon />} label="Note" />}
           {info && !studio && facts}
         </div>
       )}
@@ -650,6 +702,7 @@ function Scene({ file, compact, embed }: { file: FileEntry; compact?: boolean; e
             {progress < 1 ? `Loading ${Math.round(progress * 100)}% of ${formatBytes(file.size)}` : 'Building scene…'}
           </div>
         )}
+        {tools && stage && <Notes stage={stage} file={file.path} adding={noting} onPlaced={() => setNoting(false)} />}
         {error && <div className="absolute inset-0 flex items-center justify-center text-sm text-destructive">{error}</div>}
         {embed && info && (
           <>

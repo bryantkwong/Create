@@ -1,11 +1,14 @@
-import { useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { ShapesIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import { api, useApi, type FileEntry } from '@/lib/api'
+import { api, post, useApi, type FileEntry } from '@/lib/api'
+import { SHOWCASE } from '@/lib/endpoints'
 import { formatBytes } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Stat } from './threemf-viewer'
+
+const StlViewer = lazy(() => import('./stl-viewer'))
 
 interface InspectSc {
   name: string | null
@@ -27,18 +30,22 @@ export function SolidCraftViewer({ file, compact }: { file: FileEntry; compact?:
   const feats = all ? data.features : data.features.slice(0, 12)
   const meshBytes = data.entries.filter((e) => /\.(bin|mesh)$/.test(e.name)).reduce((a, e) => a + e.size, 0)
 
+  const picture = (
+    <div className={cn('checker flex items-center justify-center overflow-hidden rounded-lg border', compact ? 'h-[50vh]' : 'h-[26rem]')}>
+      {data.hasThumbnail ? (
+        <img src={api.thumb(file.path)} alt="" className="max-h-full max-w-full object-contain" />
+      ) : (
+        <div className="flex flex-col items-center gap-2 text-sm text-muted-foreground">
+          <ShapesIcon className="size-10 text-indigo-500" strokeWidth={1.5} />
+          No thumbnail saved in this SolidCraft file
+        </div>
+      )}
+    </div>
+  )
+
   return (
     <div className="flex flex-col gap-4">
-      <div className={cn('checker flex items-center justify-center overflow-hidden rounded-lg border', compact ? 'h-[50vh]' : 'h-[26rem]')}>
-        {data.hasThumbnail ? (
-          <img src={api.thumb(file.path)} alt="" className="max-h-full max-w-full object-contain" />
-        ) : (
-          <div className="flex flex-col items-center gap-2 text-sm text-muted-foreground">
-            <ShapesIcon className="size-10 text-indigo-500" strokeWidth={1.5} />
-            No thumbnail saved in this SolidCraft file
-          </div>
-        )}
-      </div>
+      {SHOWCASE ? picture : <Model file={file} compact={compact} fallback={picture} />}
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Stat label="Document" value={data.name ?? '—'} sub={data.format} />
@@ -96,6 +103,36 @@ export function SolidCraftViewer({ file, compact }: { file: FileEntry; compact?:
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+/** The part in 3D, from its print STL or a fresh export. Shows the saved picture until that is ready. */
+function Model({ file, compact, fallback }: { file: FileEntry; compact?: boolean; fallback: React.ReactNode }) {
+  const [mesh, setMesh] = useState<{ url: string; size: number } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    let live = true
+    post<{ size: number; mtime: number }>('/drafts/mesh', { path: file.path }).then(
+      (m) => live && setMesh({ url: `${api.mesh(file.path)}&v=${m.mtime}`, size: m.size }),
+      (e: Error) => live && setError(e.message),
+    )
+    return () => {
+      live = false
+    }
+  }, [file.path, file.mtime])
+  if (mesh)
+    return (
+      <Suspense fallback={fallback}>
+        <div className={cn(compact && 'flex h-[70vh] flex-col')}>
+          <StlViewer key={mesh.url} file={file} mesh={mesh} compact={compact} />
+        </div>
+      </Suspense>
+    )
+  return (
+    <div className="flex flex-col gap-1">
+      {fallback}
+      <p className="text-xs text-muted-foreground">{error ? `No 3D view: ${error}` : 'Preparing the 3D view…'}</p>
     </div>
   )
 }

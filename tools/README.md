@@ -9,6 +9,8 @@ Use these in new build and render scripts instead of copying code from another p
 | `blender_kit.py` | Blender scripts: drafts, sculpting, STL export, studio look and renders |
 | `p1p.py` | Slice `.sc` parts into Bambu Studio projects |
 | `web_models.py` | 360° view for the viewer |
+| `viewer_notes.py` | List and close the notes pinned on models in the viewer |
+| `stress.mjs` | Run the viewer's stress test on a saved setup, with `node` |
 
 Finished revisions still import `solid.py` and `blender_kit.py`. Add functions to them freely, but do not change what the existing ones build or how they look. Run `python3 tools/test_solid.py` and `python3 tools/test_blender_kit.py` after any change.
 
