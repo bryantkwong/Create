@@ -6,7 +6,7 @@ import { StatusBadge } from '@/components/file-bits'
 import { EmptyState, Section, ViewToggle, useVisible } from '@/components/file-browser'
 import { Markdown } from '@/components/markdown'
 import { HeroStrip, MoreFiles, PartsGrid, PrintPlan, ScenesGrid } from '@/components/current-state'
-import { primaryParts, primaryStl, printPlan, secondaryFiles, splitReview } from '@/lib/tiers'
+import { primaryParts, printPlan, revisionStls, secondaryFiles, splitReview } from '@/lib/tiers'
 import { FileActions } from '@/components/file-actions'
 import { api, useApi, type FileEntry, type RevisionDetail } from '@/lib/api'
 import { formatRelative, titleCase } from '@/lib/format'
@@ -25,7 +25,8 @@ export function RevisionPage() {
   if (!r) return <PageSkeleton />
 
   const { hero, scene } = splitReview(r)
-  const model = primaryStl(r)
+  const models = revisionStls(r)
+  const model = models[0] ?? null
   const plan = printPlan(r)
   const more = secondaryFiles(r, hero, plan)
   const parts = primaryParts(r.work)
@@ -103,7 +104,7 @@ export function RevisionPage() {
 
       {(hero.length > 0 || model || scene) && (
         <Section id="design" title="Design">
-          <HeroStrip hero={hero} model={model} scene={scene} />
+          <HeroStrip hero={hero} model={model} models={models} scene={scene} />
           {SHOWCASE && <ScenesGrid r={r} lead={scene} />}
           <CompareHint product={product} project={project} files={review} revPath={r.path} />
         </Section>

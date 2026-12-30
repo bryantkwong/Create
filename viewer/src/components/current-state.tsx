@@ -1,6 +1,8 @@
 import { lazy, Suspense, useState } from 'react'
-import { AlertTriangleIcon, BoxIcon, ChevronRightIcon, ClockIcon, Maximize2Icon, Rotate3dIcon, ScaleIcon, StarIcon } from 'lucide-react'
+import { AlertTriangleIcon, BoxIcon, ChevronRightIcon, ClockIcon, Maximize2Icon, Rotate3dIcon, RulerIcon, ScaleIcon, StarIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { SHOWCASE } from '@/lib/endpoints'
 import { formatBytes } from '@/lib/format'
 import type { FileEntry } from '@/lib/api'
 import { primaryParts, sumDurations, sumGrams, type PlanPart } from '@/lib/tiers'
@@ -30,7 +32,7 @@ function SceneTile({ scene, className }: { scene: FileEntry; className?: string 
 const EMBED_LIMIT = 8 * 1024 * 1024
 
 /** The main STL as a hero tile: live orbit viewer when small, click-to-load when large. */
-function ModelTile({ model, className }: { model: FileEntry; className?: string }) {
+function ModelTile({ model, models, className }: { model: FileEntry; models?: FileEntry[]; className?: string }) {
   const { open } = usePreview()
   const [load, setLoad] = useState(model.size <= EMBED_LIMIT)
   return (
@@ -51,7 +53,7 @@ function ModelTile({ model, className }: { model: FileEntry; className?: string 
         <span className="truncate font-mono text-[10px] text-muted-foreground">{model.name}</span>
         <button
           type="button"
-          onClick={() => open(model.path)}
+          onClick={() => open(model.path, models)}
           className="pointer-events-auto ml-auto rounded-md bg-background/80 p-1 text-muted-foreground backdrop-blur hover:text-foreground"
           aria-label="Open model in preview"
           title="Open in preview"
@@ -59,6 +61,11 @@ function ModelTile({ model, className }: { model: FileEntry; className?: string 
           <Maximize2Icon className="size-3.5" />
         </button>
       </div>
+      {!SHOWCASE && (
+        <Button size="sm" className="absolute bottom-2 left-1/2 -translate-x-1/2 shadow-md" onClick={() => open(model.path, models)}>
+          <RulerIcon /> Measure, cut or stress test
+        </Button>
+      )}
     </div>
   )
 }
@@ -66,10 +73,10 @@ function ModelTile({ model, className }: { model: FileEntry; className?: string 
 const MARQUEE = 'aspect-square max-h-[78vh] sm:aspect-[4/3]'
 
 /** The project page's lead: one large live 3D view. The studio scene, else the STL, else a picture. */
-export function Marquee({ scene, model, picture }: { scene: FileEntry | null; model: FileEntry | null; picture?: FileEntry }) {
+export function Marquee({ scene, model, models, picture }: { scene: FileEntry | null; model: FileEntry | null; models?: FileEntry[]; picture?: FileEntry }) {
   const { open } = usePreview()
   if (scene) return <SceneTile scene={scene} className={MARQUEE} />
-  if (model) return <ModelTile model={model} className={MARQUEE} />
+  if (model) return <ModelTile model={model} models={models} className={MARQUEE} />
   if (!picture) return null
   return (
     <button type="button" onClick={() => open(picture.path)} className="overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-md">
@@ -78,7 +85,7 @@ export function Marquee({ scene, model, picture }: { scene: FileEntry | null; mo
   )
 }
 
-export function HeroStrip({ hero, model, scene }: { hero: FileEntry[]; model?: FileEntry | null; scene?: FileEntry | null }) {
+export function HeroStrip({ hero, model, models, scene }: { hero: FileEntry[]; model?: FileEntry | null; models?: FileEntry[]; scene?: FileEntry | null }) {
   const { open } = usePreview()
   if (!hero.length && !model && !scene) return null
   const [first, ...rest] = scene ? [scene, ...hero] : hero
@@ -93,7 +100,7 @@ export function HeroStrip({ hero, model, scene }: { hero: FileEntry[]; model?: F
           <Thumb path={first.path} kind={first.kind} hasThumb={first.hasThumb} fit={/studio/i.test(first.name) ? 'cover' : 'contain'} className="aspect-[4/3] w-full !bg-[#f8f8f8]" />
         </button>
       ) : (
-        model && <ModelTile model={model} />
+        model && <ModelTile model={model} models={models} />
       )}
       {(side.length > 0 || (first && model)) && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-1">
@@ -102,7 +109,7 @@ export function HeroStrip({ hero, model, scene }: { hero: FileEntry[]; model?: F
               <Thumb path={f.path} kind={f.kind} hasThumb={f.hasThumb} className="aspect-[4/3] w-full !bg-[#f8f8f8]" />
             </button>
           ))}
-          {first && model && <ModelTile model={model} />}
+          {first && model && <ModelTile model={model} models={models} />}
         </div>
       )}
     </div>
@@ -214,11 +221,19 @@ export function PrintPlan({ parts }: { parts: PlanPart[] }) {
 /** Design source files: the few files someone actually opens to change the design. */
 export function PartsGrid({ work }: { work: RevisionDetail['work'] }) {
   const parts = useVisible(primaryParts(work))
+  const { open } = usePreview()
   if (!parts.length) return null
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-3">
       {parts.map((f) => (
-        <FileCard key={f.path} file={f} />
+        <div key={f.path} className="flex flex-col gap-1.5">
+          <FileCard file={f} />
+          {!SHOWCASE && (f.kind === 'sc' || f.kind === 'stl') && (
+            <Button size="sm" variant="outline" onClick={() => open(f.path)}>
+              <RulerIcon /> Measure or test
+            </Button>
+          )}
+        </div>
       ))}
     </div>
   )

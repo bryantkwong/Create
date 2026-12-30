@@ -11,7 +11,7 @@ import { FileActions } from '@/components/file-actions'
 import { Marquee, MoreFiles, PartsGrid, PrintPlan, ScenesGrid } from '@/components/current-state'
 import { Questions } from '@/components/brief-structure'
 import { api, useApi, type FileKind, type ProjectDetail, type RevisionDetail } from '@/lib/api'
-import { primaryStl, printPlan, secondaryFiles, splitReview } from '@/lib/tiers'
+import { printPlan, revisionStls, secondaryFiles, splitReview } from '@/lib/tiers'
 import { ChevronRightIcon } from 'lucide-react'
 import { useState } from 'react'
 import { formatRelative } from '@/lib/format'
@@ -146,7 +146,8 @@ function Overview({
   const { data: cur } = useApi<RevisionDetail>(d.currentRevision ? api.revision(product, project, d.currentRevision) : null)
   const st = d.brief?.structure
   const { hero, scene } = cur ? splitReview(cur) : { hero: [], scene: null }
-  const model = cur ? primaryStl(cur) : null
+  const models = cur ? revisionStls(cur) : []
+  const model = models[0] ?? null
   const plan = cur ? printPlan(cur) : []
   // Only the marquee is on show, so the renders and the STL it replaces are listed under "More".
   const picture = scene || model ? undefined : hero[0]
@@ -170,7 +171,7 @@ function Overview({
               </Link>
             }
           >
-            <Marquee scene={scene} model={model} picture={picture} />
+            <Marquee scene={scene} model={model} models={models} picture={picture} />
             {SHOWCASE && <ScenesGrid r={cur} lead={scene} />}
             {plan.length > 0 && (
               <>

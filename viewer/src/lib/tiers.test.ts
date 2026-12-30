@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { printPlan, sumDurations, sumGrams } from './tiers'
+import { primaryStl, printPlan, revisionStls, sumDurations, sumGrams } from './tiers'
 
 describe('print plan', () => {
   const file = (name: string) => ({ path: `r/exports/b/${name}`, name, ext: '3mf', kind: '3mf' as const, size: 1, mtime: 0, hidden: false, hasThumb: true })
@@ -48,5 +48,24 @@ describe('print plan', () => {
     expect(sumDurations(['2h 09m', '45m'])).toBe('2h 54m')
     expect(sumDurations(['2h 09m', null])).toBeNull()
     expect(sumGrams(['57.80 g', '2.20 g'])).toBeCloseTo(60)
+  })
+  it('lists revision STLs largest first and skips build and hidden files', () => {
+    const stl = (path: string, size: number, hidden = false) => ({
+      path,
+      name: path.split('/').pop()!,
+      ext: 'stl',
+      kind: 'stl' as const,
+      size,
+      mtime: 0,
+      hidden,
+      hasThumb: false,
+    })
+    const rev = {
+      exports: [{ name: 'b', path: 'r/exports/b', files: [stl('r/exports/b/small.stl', 10), stl('r/exports/b/big.stl', 100)], compare: null }],
+      work: [{ medium: '3d', files: [stl('r/work/3d/build/scratch.stl', 500), stl('r/work/3d/hidden.stl', 200, true)] }],
+      other: [stl('r/other/mid.stl', 50)],
+    }
+    expect(revisionStls(rev).map((f) => f.name)).toEqual(['big.stl', 'mid.stl', 'small.stl'])
+    expect(primaryStl(rev)?.name).toBe('big.stl')
   })
 })

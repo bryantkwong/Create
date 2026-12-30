@@ -13,7 +13,7 @@ import { Skeleton } from './ui/skeleton'
 const FileViewer = lazy(() => import('./viewers/file-viewer'))
 
 interface PreviewCtx {
-  open: (path: string) => void
+  open: (path: string, files?: FileEntry[]) => void
 }
 const Ctx = createContext<PreviewCtx>({ open: () => {} })
 
@@ -31,19 +31,29 @@ const isTyping = (t: EventTarget | null) =>
 /** Full-screen file preview. Closes with the X, Escape, Backspace / Delete, or the browser's Back. */
 export function PreviewProvider({ children }: { children: ReactNode }) {
   const [path, setPath] = useState<string | null>(fromHistory)
+  const [files, setFiles] = useState<FileEntry[] | null>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const closing = useRef(false) // Back is asynchronous: a second key press must not leave the page
 
-  const open = useCallback((p: string) => {
+  const open = useCallback((p: string, list?: FileEntry[]) => {
     const state = { ...window.history.state, preview: p }
     if (fromHistory()) window.history.replaceState(state, '')
     else window.history.pushState(state, '')
+    setFiles(list && list.length > 1 ? list : null)
+    setPath(p)
+  }, [])
+
+  const select = useCallback((p: string) => {
+    window.history.replaceState({ ...window.history.state, preview: p }, '')
     setPath(p)
   }, [])
 
   const close = useCallback(() => {
     if (closing.current) return
-    if (!fromHistory()) return setPath(null)
+    if (!fromHistory()) {
+      setFiles(null)
+      return setPath(null)
+    }
     closing.current = true
     window.history.back()
   }, [])
@@ -51,7 +61,9 @@ export function PreviewProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onPop = () => {
       closing.current = false
-      setPath(fromHistory())
+      const next = fromHistory()
+      if (!next) setFiles(null)
+      setPath(next)
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
@@ -80,7 +92,19 @@ export function PreviewProvider({ children }: { children: ReactNode }) {
           initialFocus={closeButton}
           className="gap-0 p-0 data-[side=right]:w-full data-[side=right]:border-l-0 data-[side=right]:sm:max-w-none"
         >
-          {path && <PreviewBody key={path} path={path} closeButton={closeButton} onNavigate={() => setPath(null)} />}
+          {path && (
+            <PreviewBody
+              key={path}
+              path={path}
+              files={files}
+              onSelect={select}
+              closeButton={closeButton}
+              onNavigate={() => {
+                setFiles(null)
+                setPath(null)
+              }}
+            />
+          )}
         </SheetContent>
       </Sheet>
     </Ctx.Provider>
@@ -90,8 +114,23 @@ export function PreviewProvider({ children }: { children: ReactNode }) {
 /** Kinds that stretch to the full height; the rest scroll in a readable column. */
 const FILLS = new Set<FileEntry['kind']>(['image', 'stl', 'gltf', 'pdf', 'video'])
 
-function PreviewBody({ path, closeButton, onNavigate }: { path: string; closeButton: RefObject<HTMLButtonElement | null>; onNavigate: () => void }) {
+function PreviewBody({
+  path,
+  files,
+  onSelect,
+  closeButton,
+  onNavigate,
+}: {
+  path: string
+  files: FileEntry[] | null
+  onSelect: (p: string) => void
+  closeButton: RefObject<HTMLButtonElement | null>
+  onNavigate: () => void
+}) {
   const { data: meta } = useApi<FileEntry>(api.meta(path))
+  const duplicateNames = new Set(
+    (files ?? []).filter((f, i, arr) => arr.some((other, j) => i !== j && other.name === f.name)).map((f) => f.name),
+  )
   const viewer = meta && (
     <Suspense fallback={<Skeleton className="h-96 w-full" />}>
       <FileViewer file={meta} compact />
@@ -103,7 +142,26 @@ function PreviewBody({ path, closeButton, onNavigate }: { path: string; closeBut
         <div className="min-w-0 flex-1 basis-64">
           <SheetTitle className="flex items-center gap-2">
             {meta && <KindIcon kind={meta.kind} />}
-            <span className="truncate">{path.split('/').pop()}</span>
+            {files && files.length > 1 ? (
+              <select
+                aria-label="Select STL file"
+                className="h-8 max-w-full min-w-0 truncate rounded-md border bg-background px-2 text-sm font-semibold"
+                value={path}
+                onChange={(e) => onSelect(e.target.value)}
+              >
+                {files.map((f) => {
+                  const dir = f.path.split('/').slice(-2, -1)[0]
+                  const label = duplicateNames.has(f.name) && dir ? `${f.name} (${dir})` : f.name
+                  return (
+                    <option key={f.path} value={f.path}>
+                      {label} · {formatBytes(f.size)}
+                    </option>
+                  )
+                })}
+              </select>
+            ) : (
+              <span className="truncate">{path.split('/').pop()}</span>
+            )}
           </SheetTitle>
           <SheetDescription className="truncate font-mono text-xs">{path.replace(/^projects\//, '')}</SheetDescription>
         </div>

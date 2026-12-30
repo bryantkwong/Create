@@ -154,8 +154,13 @@ export function secondaryFiles(r: RevisionDetail, hero: FileEntry[], plan: PlanP
   return all.filter((f) => !shown.has(f.path) && !(f.kind === 'image' && heroNames.has(f.name)))
 }
 
+/** Every STL of the revision, outside build scratch folders, largest first. */
+export function revisionStls(r: Pick<RevisionDetail, 'exports' | 'work' | 'other'>): FileEntry[] {
+  const all = [...r.exports.flatMap((b) => b.files), ...r.work.flatMap((w) => w.files), ...r.other]
+  return all.filter((f) => f.kind === 'stl' && !f.hidden && !/\/build\//.test(f.path)).sort((a, b) => b.size - a.size)
+}
+
 /** The main 3D model: the largest STL of the revision, outside build scratch folders. */
 export function primaryStl(r: Pick<RevisionDetail, 'exports' | 'work' | 'other'>): FileEntry | null {
-  const all = [...r.exports.flatMap((b) => b.files), ...r.work.flatMap((w) => w.files), ...r.other]
-  return all.filter((f) => f.kind === 'stl' && !f.hidden && !/\/build\//.test(f.path)).sort((a, b) => b.size - a.size)[0] ?? null
+  return revisionStls(r)[0] ?? null
 }
